@@ -214,7 +214,7 @@ INSERT INTO `customer_contact_info` (
   `customer_id`, `secondary_email`, `phone`, `address`, `city`, `state`, `country`, `postal_code`,
   `timezone`, `language_id`, `created_by`, `updated_by`, `created_at`, `updated_at`
 )
-SELECT @c_kdv, NULL, '+31-527-000000', 'Espelerweg', 'Emmeloord', 'Flevoland', 'NL', '8302',
+SELECT @c_kdv, 'kdv.site@client.demo', '+31-527-000000', 'Espelerweg', 'Emmeloord', 'Flevoland', 'NL', '8302',
   'Europe/Amsterdam', @lang_id, @tu_admin, @tu_admin, NOW(6), NOW(6)
 WHERE NOT EXISTS (SELECT 1 FROM `customer_contact_info` WHERE `customer_id` = @c_kdv);
 
