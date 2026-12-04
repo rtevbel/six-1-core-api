@@ -137,6 +137,9 @@ INSERT INTO `tenant_configurations` (
 SELECT @deboer_tid, 'Europe/Amsterdam', @lang_id, 'EUR', 'Monday', 'DD-MM-YYYY', '24h', @tu_admin, @tu_admin, NOW(6), NOW(6)
 WHERE NOT EXISTS (SELECT 1 FROM `tenant_configurations` WHERE `tenant_id` = @deboer_tid);
 
+-- Per-user locale/hours/off-days + tenant hours/contact: see
+-- db/seed_client_deboer_emmeloord_profiles.sql (safe re-run; applied on staging).
+
 -- ---------------------------------------------------------------------------
 -- Teams
 -- ---------------------------------------------------------------------------

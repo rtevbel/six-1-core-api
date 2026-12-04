@@ -296,10 +296,20 @@ describe('PlannerManageService', () => {
     const result = await service.catalog(1, { tenantId: 20 });
     expect(result.bindingMode).toBe('scenario_draft');
     expect(result.runnerKind).toBe('scenario_draft');
-    expect(result.tasksTab).toEqual({
+    expect(result.tasksTab).toMatchObject({
       tabLabel: 'Tasks',
       upsertViaManage: false,
       openTaskSheet: true,
+      hostInScheduleTaskModal: true,
+      objectType: 'planner_task',
+      createProcessKey: 'planner.task.create',
+      editProcessKey: 'planner.task.edit',
+      configObjectBindingMode: 'standalone',
+      writesLiveMaster: false,
+      directProjectCreate: {
+        processKey: 'planner.manage.project',
+        configObjectBindingMode: 'standalone',
+      },
     });
     expect(result.categories).toHaveLength(6);
     const project = result.categories.find((c) => c.category === 'project');

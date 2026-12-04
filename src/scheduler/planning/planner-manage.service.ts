@@ -43,6 +43,7 @@ import {
   buildManageCategoryCatalogEntry,
   listManageCategoryCatalog,
 } from './planner-manage-catalog';
+import { buildPlannerTaskProcessCatalog } from './planner-task-catalog';
 
 const PARTNER_STATUSES = new Set(['ready', 'committed', 'at_risk']);
 const EQUIPMENT_STATUSES = new Set([
@@ -80,11 +81,7 @@ export class PlannerManageService {
       bindingMode: 'scenario_draft',
       runnerKind: 'scenario_draft',
       categories: listManageCategoryCatalog(),
-      tasksTab: {
-        tabLabel: 'Tasks',
-        upsertViaManage: false,
-        openTaskSheet: true,
-      },
+      tasksTab: buildPlannerTaskProcessCatalog(),
     };
   }
 
