@@ -10,8 +10,9 @@ services:
     command: ["npm", "run", "start:prod"]
     container_name: six1-core-api-uat
     restart: unless-stopped
-    ports:
-      - "50004:3000"
+    # No host ports — reach via Traefik / docker network only (avoids CSF wiping DOCKER DNAT on publish).
+    expose:
+      - "3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
     # Prefer unique container DNS on the shared external network (not "mysql").

@@ -63,18 +63,50 @@ export interface PlannerManageCategoryCatalogEntry {
   writesLiveMaster: false;
 }
 
+/**
+ * Schedule task / Edit task + direct Project create process catalog (§J).
+ * Object Designer binding is standalone; persist scope is scenario_draft.
+ */
+export interface PlannerTaskProcessCatalogEntry {
+  tabLabel: 'Tasks';
+  upsertViaManage: false;
+  /** Interim until Object Runner hosts the UAT Schedule task modal body. */
+  openTaskSheet: true;
+  hostInScheduleTaskModal: true;
+  objectType: string;
+  templateSetKey: string;
+  configObjectBindingMode: 'standalone';
+  bindingMode: 'scenario_draft';
+  runnerKind: 'scenario_draft';
+  createProcessKey: string;
+  editProcessKey: string;
+  createProcessTemplateName: string;
+  editProcessTemplateName: string;
+  fields: PlannerManageFieldDescriptor[];
+  interimCrudPatterns: {
+    upsert: string;
+    remove: string;
+    assess: string;
+  };
+  writesLiveMaster: false;
+  directProjectCreate: {
+    processKey: string;
+    processTemplateName: string;
+    objectType: string;
+    configObjectBindingMode: 'standalone';
+    templateSetKey: string;
+  };
+}
+
 export interface PlannerManageCatalogView {
   bindingMode: 'scenario_draft';
   runnerKind: 'scenario_draft';
   categories: PlannerManageCategoryCatalogEntry[];
   /**
-   * Tasks tab is not a Manage upsert category — open planner task sheet.
+   * Tasks: Dynamic Process + standalone `planner_task` (UAT Schedule task shell).
+   * Interim `openTaskSheet` remains true until FE Runner cutover.
    */
-  tasksTab: {
-    tabLabel: 'Tasks';
-    upsertViaManage: false;
-    openTaskSheet: true;
-  };
+  tasksTab: PlannerTaskProcessCatalogEntry;
 }
 
 export interface PlannerManageSchemaView {

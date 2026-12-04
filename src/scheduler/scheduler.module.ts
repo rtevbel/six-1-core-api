@@ -32,6 +32,8 @@ import { TenantUserWorkingHoursEntity } from '../tenants/tenant_users/tenant_use
 import { TenantOffDaysEntity } from '../tenants/tenant_off_days/entities/tenant_off_day.entity';
 import { TenantUserOffDaysEntity } from '../tenants/tenant_users/tenant_user_off_days/entities/tenant_user_off_day.entity';
 import { TenantTeamMemberEntity } from '../tenants/tenant_teams/tenant_team_members/entities/tenant_team_member.entity';
+import { TenantTeamEntity } from '../tenants/tenant_teams/entities/tenant_team.entity';
+import { TenantUsersEntity } from '../tenants/tenant_users/entities/tenant_user.entity';
 
 import { SchedulerService } from './services/scheduler.service';
 import { ScheduledTasksService } from './services/scheduled_tasks.service';
@@ -74,6 +76,8 @@ import { PlannerManageService } from './planning/planner-manage.service';
 import { PlannerManageController } from './planning/planner-manage.controller';
 import { PlannerPhaseDockService } from './planning/planner-phase-dock.service';
 import { PlannerPhaseDockController } from './planning/planner-phase-dock.controller';
+import { PlannerProfileService } from './planning/planner-profile.service';
+import { PlannerProfileController } from './planning/planner-profile.controller';
 import { PlannerEventsRedisBridge } from './events/planner-events-redis.bridge';
 import { TenantUsersModule } from '../tenants/tenant_users/tenant_users.module';
 
@@ -118,6 +122,8 @@ import {
       TenantOffDaysEntity,
       TenantUserOffDaysEntity,
       TenantTeamMemberEntity,
+      TenantTeamEntity,
+      TenantUsersEntity,
     ]),
     BullModule.forRootAsync({
       imports: [ConfigModule],
@@ -148,6 +154,7 @@ import {
     PlannerMutateController,
     PlannerManageController,
     PlannerPhaseDockController,
+    PlannerProfileController,
   ],
   providers: [
     SchedulerService,
@@ -170,6 +177,7 @@ import {
     PlannerMutateService,
     PlannerManageService,
     PlannerPhaseDockService,
+    PlannerProfileService,
     PlannerEventsRedisBridge,
     TaskProcessor,
     CalendarAdapter,

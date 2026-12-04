@@ -128,6 +128,14 @@ export const MICROSERVICE_PLANNER_PROCESS_RUNS_LIST_PATTERN =
 export const MICROSERVICE_PLANNER_PROCESS_RUN_APPEND_PATTERN =
   'v0.1_scheduler_planner_process_run_append';
 
+/** Dec 2026 — in-Planner profile previews + integrated task detail (PL-06/07/08) */
+export const MICROSERVICE_PLANNER_TENANT_PROFILE_PATTERN =
+  'v0.1_scheduler_planner_tenant_profile';
+export const MICROSERVICE_PLANNER_SUBJECT_PROFILE_PATTERN =
+  'v0.1_scheduler_planner_subject_profile';
+export const MICROSERVICE_PLANNER_TASK_DETAIL_PATTERN =
+  'v0.1_scheduler_planner_task_detail';
+
 /** Planning lifecycle phase (overlay / phase dock) */
 export type PlannerPlanningPhase =
   | 'pre'
