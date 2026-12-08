@@ -16,10 +16,17 @@ import {
 } from '../scenarios/scenario-lifecycle.mapper';
 import { ScheduleScenarioEntity } from '../entities/schedule_scenario.entity';
 import { ScheduleScenarioManageRecordEntity } from '../entities/schedule_scenario_manage_record.entity';
+import { PlannerGuestEntity } from '../entities/planner_guest.entity';
+import { ResourceEntity } from '../entities/resource.entity';
+import { ProjectEntity } from '../../projects/entities/project.entity';
+import { TenantTeamEntity } from '../../tenants/tenant_teams/entities/tenant_team.entity';
+import { ConfigObjectEntity } from '../../config_objects/entities/config_object.entity';
+import { ConfigCustomObjectInstanceEntity } from '../../config_objects/entities/config_custom_object_instance.entity';
 import {
   ManageRecordCategory,
   SCHEDULER_DOMAIN_EVENT_SCENARIO_UPDATED,
 } from '../constants';
+import { PLANNER_MANAGE_TEMPLATE_SET_KEY } from '../seed/planner-manage-process-pack.seed';
 import {
   PlannerManageCatalogDto,
   PlannerManageListDto,
@@ -66,6 +73,18 @@ export class PlannerManageService {
     private readonly scenarioRepo: Repository<ScheduleScenarioEntity>,
     @InjectRepository(ScheduleScenarioManageRecordEntity)
     private readonly manageRepo: Repository<ScheduleScenarioManageRecordEntity>,
+    @InjectRepository(PlannerGuestEntity)
+    private readonly guestRepo: Repository<PlannerGuestEntity>,
+    @InjectRepository(ProjectEntity)
+    private readonly projectRepo: Repository<ProjectEntity>,
+    @InjectRepository(ResourceEntity)
+    private readonly resourceRepo: Repository<ResourceEntity>,
+    @InjectRepository(TenantTeamEntity)
+    private readonly teamRepo: Repository<TenantTeamEntity>,
+    @InjectRepository(ConfigObjectEntity)
+    private readonly configObjectRepo: Repository<ConfigObjectEntity>,
+    @InjectRepository(ConfigCustomObjectInstanceEntity)
+    private readonly customInstanceRepo: Repository<ConfigCustomObjectInstanceEntity>,
   ) {}
 
   /**
@@ -168,19 +187,34 @@ export class PlannerManageService {
     if (dto.recordKey) where.recordKey = dto.recordKey;
     if (dto.q?.trim()) where.name = Like(`%${dto.q.trim()}%`);
 
-    const [rows, total] = await this.manageRepo.findAndCount({
+    const [rows, draftTotal] = await this.manageRepo.findAndCount({
       where,
       order: { name: 'ASC', scheduleScenarioManageRecordId: 'ASC' },
       take: limit,
       skip: (page - 1) * limit,
     });
 
+    const items = rows.map((r) => this.toView(r));
+
+    if (dto.includeLive && dto.category && page === 1) {
+      await this.appendLiveSorItems({
+        category: dto.category,
+        tenantId: dto.tenantId,
+        draftRows: rows,
+        items,
+        limit,
+        q: dto.q?.trim()?.toLowerCase(),
+      });
+    }
+
+    const total = dto.includeLive ? items.length : draftTotal;
+
     return {
       tenantId: dto.tenantId,
       schedulingRequirementId: dto.schedulingRequirementId,
       scheduleScenarioId: scenario.scheduleScenarioId,
       revision: scenario.revision,
-      items: rows.map((r) => this.toView(r)),
+      items,
       page,
       limit,
       total,
@@ -406,8 +440,7 @@ export class PlannerManageService {
   }
 
   /**
-   * Week 9 Commit — stamp Manage drafts as committed on the definitive scenario.
-   * Does not invent live SoR rows; Option A “as applicable”.
+   * Legacy stamp-only helper (attrs). Prefer PlannerManagePublishService.publishForPromote on Commit.
    */
   async stampCommittedForPromote(
     scheduleScenarioId: number,
@@ -668,7 +701,15 @@ export class PlannerManageService {
         break;
       case 'partner': {
         const status = this.asString(src.status, 32)?.toLowerCase() ?? 'ready';
+        const kindRaw =
+          this.asString(src.partnerKind, 32)?.toLowerCase() ?? 'guest';
+        const partnerKind = kindRaw === 'company' ? 'company' : 'guest';
         base = {
+          partnerKind,
+          partnerTenantId:
+            src.partnerTenantId == null
+              ? null
+              : this.asInt(src.partnerTenantId),
           discipline: this.asString(src.discipline, 128),
           crews: this.asNumber(src.crews, 0, 10000) ?? 0,
           status: PARTNER_STATUSES.has(status) ? status : 'ready',
@@ -716,9 +757,221 @@ export class PlannerManageService {
     return base;
   }
 
+  /**
+   * Merge unlinked live SoR masters into Manage list (same pattern as partners).
+   * Drafts that already have linkedMasterId are not duplicated.
+   */
+  private async appendLiveSorItems(params: {
+    category: ManageRecordCategory;
+    tenantId: number;
+    draftRows: ScheduleScenarioManageRecordEntity[];
+    items: PlannerManageRecordView[];
+    limit: number;
+    q?: string;
+  }): Promise<void> {
+    const { category, tenantId, draftRows, items, limit, q } = params;
+    const linkedIds = new Set(
+      draftRows
+        .filter((r) => r.category === category && r.linkedMasterId != null)
+        .map((r) => Number(r.linkedMasterId)),
+    );
+    const epoch = new Date(0).toISOString();
+    const matchesQ = (name: string) =>
+      !q || name.toLowerCase().includes(q);
+
+    switch (category) {
+      case 'partner': {
+        const linkedGuestIds = new Set(
+          draftRows
+            .filter(
+              (r) =>
+                r.category === 'partner' &&
+                r.linkedMasterId != null &&
+                String(
+                  (r.attrs as Record<string, unknown>)?.partnerKind ?? 'guest',
+                ) !== 'company',
+            )
+            .map((r) => Number(r.linkedMasterId)),
+        );
+        const guests = await this.guestRepo.find({
+          where: { tenantId },
+          order: { name: 'ASC' },
+          take: limit,
+        });
+        for (const g of guests) {
+          if (linkedGuestIds.has(g.plannerGuestId)) continue;
+          if (!matchesQ(g.name)) continue;
+          items.push({
+            scheduleScenarioManageRecordId: null,
+            recordKey: `guest-sor-${g.plannerGuestId}`,
+            category: 'partner',
+            name: g.name,
+            parentRecordKey: null,
+            linkedMasterId: g.plannerGuestId,
+            attrs: {
+              partnerKind: 'guest',
+              contactEmail: g.contactEmail,
+              discipline: g.discipline,
+              status: g.status,
+            },
+            createdAt: toIso(g.createdAt) ?? epoch,
+            updatedAt: toIso(g.updatedAt) ?? epoch,
+            source: 'sor',
+          });
+        }
+        return;
+      }
+      case 'project': {
+        const projects = await this.projectRepo.find({
+          where: { tenantId },
+          order: { name: 'ASC' },
+          take: limit,
+        });
+        for (const p of projects) {
+          if (linkedIds.has(p.projectId)) continue;
+          if (!matchesQ(p.name)) continue;
+          items.push({
+            scheduleScenarioManageRecordId: null,
+            recordKey: `project-sor-${p.projectId}`,
+            category: 'project',
+            name: p.name,
+            parentRecordKey: null,
+            linkedMasterId: p.projectId,
+            attrs: {
+              code: p.projectIdentifier,
+              notes: p.description ?? undefined,
+            },
+            createdAt: toIso(p.createdAt) ?? epoch,
+            updatedAt: toIso(p.updatedAt) ?? epoch,
+            source: 'sor',
+          });
+        }
+        return;
+      }
+      case 'person':
+      case 'equipment': {
+        const type = category === 'person' ? 'human' : 'equipment';
+        const resources = await this.resourceRepo.find({
+          where: { tenantId, type },
+          order: { name: 'ASC' },
+          take: limit,
+        });
+        for (const r of resources) {
+          if (linkedIds.has(r.resourceId)) continue;
+          if (!matchesQ(r.name)) continue;
+          items.push({
+            scheduleScenarioManageRecordId: null,
+            recordKey: `${category}-sor-${r.resourceId}`,
+            category,
+            name: r.name,
+            parentRecordKey: null,
+            linkedMasterId: r.resourceId,
+            attrs: {
+              notes: r.description ?? undefined,
+              tenantUserId: r.tenantUserId ?? undefined,
+            },
+            createdAt: toIso(r.createdAt) ?? epoch,
+            updatedAt: toIso(r.createdAt) ?? epoch,
+            source: 'sor',
+          });
+        }
+        return;
+      }
+      case 'team': {
+        const teams = await this.teamRepo.find({
+          where: { tenantId },
+          order: { name: 'ASC' },
+          take: limit,
+        });
+        for (const t of teams) {
+          if (linkedIds.has(t.tenantTeamId)) continue;
+          if (!matchesQ(t.name)) continue;
+          items.push({
+            scheduleScenarioManageRecordId: null,
+            recordKey: `team-sor-${t.tenantTeamId}`,
+            category: 'team',
+            name: t.name,
+            parentRecordKey: null,
+            linkedMasterId: t.tenantTeamId,
+            attrs: {
+              notes: t.description ?? undefined,
+            },
+            createdAt: toIso(t.createdAt) ?? epoch,
+            updatedAt: toIso(t.updatedAt) ?? epoch,
+            source: 'sor',
+          });
+        }
+        return;
+      }
+      case 'material': {
+        const configObject = await this.configObjectRepo
+          .createQueryBuilder('co')
+          .innerJoin(
+            'config_template_sets',
+            'cts',
+            'cts.config_template_set_id = co.config_template_set_id',
+          )
+          .where('cts.key = :key', { key: PLANNER_MANAGE_TEMPLATE_SET_KEY })
+          .andWhere('co.object_type = :ot', { ot: 'planner_manage_material' })
+          .getOne();
+        if (!configObject) return;
+
+        const instances = await this.customInstanceRepo.find({
+          where: {
+            tenantId,
+            configObjectId: configObject.configObjectId,
+          },
+          order: { configCustomObjectInstanceId: 'ASC' },
+          take: limit,
+        });
+        for (const inst of instances) {
+          if (linkedIds.has(inst.configCustomObjectInstanceId)) continue;
+          const payload =
+            inst.payload && typeof inst.payload === 'object'
+              ? { ...inst.payload }
+              : {};
+          const name =
+            typeof payload.name === 'string' && payload.name.trim()
+              ? payload.name.trim()
+              : `Material ${inst.configCustomObjectInstanceId}`;
+          if (!matchesQ(name)) continue;
+          const { name: _n, ...attrs } = payload;
+          items.push({
+            scheduleScenarioManageRecordId: null,
+            recordKey: `material-sor-${inst.configCustomObjectInstanceId}`,
+            category: 'material',
+            name,
+            parentRecordKey: null,
+            linkedMasterId: inst.configCustomObjectInstanceId,
+            attrs,
+            createdAt: toIso(inst.createdAt) ?? epoch,
+            updatedAt: toIso(inst.updatedAt) ?? epoch,
+            source: 'sor',
+          });
+        }
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
   private toView(
     row: ScheduleScenarioManageRecordEntity,
   ): PlannerManageRecordView {
+    const attrs =
+      row.attrs && typeof row.attrs === 'object'
+        ? (row.attrs as Record<string, unknown>)
+        : {};
+    const partnerKind = String(attrs.partnerKind ?? '').toLowerCase();
+    // Option A: draft until Commit links a live master. Company partner links
+    // skip SoR clone — surface as `partner` once stamped committed.
+    let source: PlannerManageRecordView['source'] = 'draft';
+    if (row.linkedMasterId != null) {
+      source = 'sor';
+    } else if (partnerKind === 'company' && attrs.committedAt) {
+      source = 'partner';
+    }
     return {
       scheduleScenarioManageRecordId: Number(
         row.scheduleScenarioManageRecordId,
@@ -732,6 +985,7 @@ export class PlannerManageService {
       attrs: row.attrs ?? {},
       createdAt: toIso(row.createdAt) ?? new Date(0).toISOString(),
       updatedAt: toIso(row.updatedAt) ?? new Date(0).toISOString(),
+      source,
     };
   }
 

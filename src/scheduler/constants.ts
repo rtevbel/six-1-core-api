@@ -111,6 +111,29 @@ export const MICROSERVICE_PLANNER_MANAGE_SCHEMA_PATTERN =
   'v0.1_scheduler_planner_manage_schema';
 export const MICROSERVICE_PLANNER_MANAGE_RESOLVE_PATTERN =
   'v0.1_scheduler_planner_manage_resolve';
+/** Manage → SoR publish — People union + guest grants */
+export const MICROSERVICE_PLANNER_PEOPLE_LIST_PATTERN =
+  'v0.1_scheduler_planner_people_list';
+export const MICROSERVICE_PLANNER_GUEST_LIST_PATTERN =
+  'v0.1_scheduler_planner_guest_list';
+export const MICROSERVICE_PLANNER_GUEST_GRANT_UPSERT_PATTERN =
+  'v0.1_scheduler_planner_guest_grant_upsert';
+export const MICROSERVICE_PLANNER_GUEST_GRANT_LIST_PATTERN =
+  'v0.1_scheduler_planner_guest_grant_list';
+export const MICROSERVICE_PLANNER_COLLAB_CATALOG_PATTERN =
+  'v0.1_scheduler_planner_collab_catalog';
+export const MICROSERVICE_PLANNER_PARTNER_COMPANY_INVITE_PATTERN =
+  'v0.1_scheduler_planner_partner_company_invite';
+export const MICROSERVICE_PLANNER_ASSET_SHARE_PATTERN =
+  'v0.1_scheduler_planner_asset_share';
+export const MICROSERVICE_PLANNER_GUEST_INVITE_CREATE_PATTERN =
+  'v0.1_scheduler_planner_guest_invite_create';
+export const MICROSERVICE_PLANNER_GUEST_PORTAL_SESSION_PATTERN =
+  'v0.1_scheduler_planner_guest_portal_session';
+export const MICROSERVICE_PLANNER_GUEST_PORTAL_ASSIGNED_PATTERN =
+  'v0.1_scheduler_planner_guest_portal_assigned';
+export const MICROSERVICE_PLANNER_GUEST_PORTAL_TASK_UPDATE_PATTERN =
+  'v0.1_scheduler_planner_guest_portal_task_update';
 
 /** Week 11 — drawer / phase dock / selection */
 export const MICROSERVICE_PLANNER_TASK_SPLIT_PATTERN =

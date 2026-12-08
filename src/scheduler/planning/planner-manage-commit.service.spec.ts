@@ -23,6 +23,7 @@ describe('PlannerManageService stampCommittedForPromote (Week 9)', () => {
       { emit: jest.fn() } as any,
       {} as any,
       manageRepo as any,
+      { find: jest.fn() } as any,
     );
 
     const result = await service.stampCommittedForPromote(
@@ -59,6 +60,7 @@ describe('PlannerManageService stampCommittedForPromote (Week 9)', () => {
       { emit: jest.fn() } as any,
       {} as any,
       manageRepo as any,
+      { find: jest.fn() } as any,
     );
     const result = await service.stampCommittedForPromote(12, 20, 7);
     expect(result).toEqual({ committedCount: 0, recordKeys: [] });
