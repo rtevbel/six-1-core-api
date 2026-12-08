@@ -23,6 +23,13 @@ import { ScheduleScenarioSnapshotEntity } from './entities/schedule_scenario_sna
 import { ScheduleScenarioVersionEntity } from './entities/schedule_scenario_version.entity';
 import { ScheduleConstraintEventEntity } from './entities/schedule_constraint_event.entity';
 import { ScheduleScenarioManageRecordEntity } from './entities/schedule_scenario_manage_record.entity';
+import { PlannerGuestEntity } from './entities/planner_guest.entity';
+import { PlannerGuestGrantEntity } from './entities/planner_guest_grant.entity';
+import { SharedResourceEntity } from '../sharing/entities/shared_resource.entity';
+import { SharedProjectEntity } from '../sharing/entities/shared_project.entity';
+import { SharingInvitationEntity } from '../sharing/entities/sharing_invitation.entity';
+import { ConfigObjectEntity } from '../config_objects/entities/config_object.entity';
+import { ConfigCustomObjectInstanceEntity } from '../config_objects/entities/config_custom_object_instance.entity';
 import { TaskEntity } from '../projects/tasks/entities/task.entity';
 import { ProjectEntity } from '../projects/entities/project.entity';
 import { TenantConfigurationsEntity } from '../tenants/tenant_configurations/entities/tenant_configuration.entity';
@@ -74,6 +81,13 @@ import { PlannerMutateService } from './planning/planner-mutate.service';
 import { PlannerMutateController } from './planning/planner-mutate.controller';
 import { PlannerManageService } from './planning/planner-manage.service';
 import { PlannerManageController } from './planning/planner-manage.controller';
+import { PlannerManagePublishService } from './planning/planner-manage-publish.service';
+import { PlannerPeopleService } from './planning/planner-people.service';
+import { PlannerGuestService } from './planning/planner-guest.service';
+import { PlannerPeopleController } from './planning/planner-people.controller';
+import { PlannerPartnerInviteService } from './planning/planner-partner-invite.service';
+import { PlannerGuestPortalService } from './planning/planner-guest-portal.service';
+import { PlannerCollabController } from './planning/planner-collab.controller';
 import { PlannerPhaseDockService } from './planning/planner-phase-dock.service';
 import { PlannerPhaseDockController } from './planning/planner-phase-dock.controller';
 import { PlannerProfileService } from './planning/planner-profile.service';
@@ -113,6 +127,13 @@ import {
       ScheduleScenarioVersionEntity,
       ScheduleConstraintEventEntity,
       ScheduleScenarioManageRecordEntity,
+      PlannerGuestEntity,
+      PlannerGuestGrantEntity,
+      SharedResourceEntity,
+      SharedProjectEntity,
+      SharingInvitationEntity,
+      ConfigObjectEntity,
+      ConfigCustomObjectInstanceEntity,
       TaskEntity,
       ProjectEntity,
       TenantConfigurationsEntity,
@@ -153,6 +174,8 @@ import {
     PlannerReadController,
     PlannerMutateController,
     PlannerManageController,
+    PlannerPeopleController,
+    PlannerCollabController,
     PlannerPhaseDockController,
     PlannerProfileController,
   ],
@@ -176,6 +199,11 @@ import {
     PlannerReadService,
     PlannerMutateService,
     PlannerManageService,
+    PlannerManagePublishService,
+    PlannerPeopleService,
+    PlannerGuestService,
+    PlannerPartnerInviteService,
+    PlannerGuestPortalService,
     PlannerPhaseDockService,
     PlannerProfileService,
     PlannerEventsRedisBridge,

@@ -37,6 +37,30 @@ export const PLANNER_MANAGE_CRUD_PATTERNS = {
   catalog: 'v0.1_scheduler_planner_manage_catalog',
 } as const;
 
+const LIVE_TARGET: Record<
+  ManageRecordCategory,
+  PlannerManageCategoryCatalogEntry['liveTarget']
+> = {
+  project: 'projects',
+  person: 'resources',
+  team: 'tenant_teams',
+  equipment: 'resources',
+  material: 'config_custom_object_instances',
+  partner: 'planner_guests',
+};
+
+const CONFIG_BINDING: Record<
+  ManageRecordCategory,
+  PlannerManageCategoryCatalogEntry['configObjectBindingMode']
+> = {
+  project: 'sor_bound',
+  person: 'sor_bound',
+  team: 'sor_bound',
+  equipment: 'sor_bound',
+  material: 'standalone',
+  partner: 'standalone',
+};
+
 export function buildManageCategoryCatalogEntry(
   category: ManageRecordCategory,
 ): PlannerManageCategoryCatalogEntry {
@@ -50,7 +74,8 @@ export function buildManageCategoryCatalogEntry(
     templateSetKey: PLANNER_MANAGE_TEMPLATE_SET_KEY,
     bindingMode: 'scenario_draft',
     runnerKind: 'scenario_draft',
-    configObjectBindingMode: 'standalone',
+    configObjectBindingMode: CONFIG_BINDING[category],
+    liveTarget: LIVE_TARGET[category],
     fieldSchemaSource: 'manage_draft_attrs',
     resolveInstanceWith: 'recordKey',
     fields: PLANNER_MANAGE_CATEGORY_FIELDS[category],

@@ -1,5 +1,8 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -44,6 +47,12 @@ export class PlannerManageListDto {
   @IsUUID('4')
   recordKey?: string | null;
 
+  /** When true, merge live SoR rows (e.g. guests) not already linked in drafts. */
+  @IsOptional()
+  @IsBoolean()
+  @Type(() => Boolean)
+  includeLive?: boolean;
+
   @IsOptional()
   @IsInt()
   @Type(() => Number)
@@ -56,6 +65,92 @@ export class PlannerManageListDto {
   @Min(1)
   @Max(100)
   limit?: number;
+}
+
+export class PlannerPeopleListDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  q?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class PlannerGuestListDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+}
+
+export class PlannerGuestGrantUpsertDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsInt()
+  @Type(() => Number)
+  plannerGuestId!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  plannerGuestGrantId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  projectId?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  taskId?: number | null;
+
+  @IsIn(['view', 'edit', 'assign', 'manage'])
+  permissionLevel!: 'view' | 'edit' | 'assign' | 'manage';
+
+  @IsOptional()
+  @IsString()
+  validFrom?: string;
+
+  @IsOptional()
+  @IsString()
+  validUntil?: string | null;
+
+  @IsOptional()
+  @IsIn(['pending', 'active', 'revoked'])
+  grantStatus?: 'pending' | 'active' | 'revoked';
+}
+
+export class PlannerGuestGrantListDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  plannerGuestId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  projectId?: number;
 }
 
 /**
@@ -169,4 +264,115 @@ export class PlannerManageRemoveDto {
   @IsInt()
   @Type(() => Number)
   expectedRevision?: number;
+}
+
+export class PlannerPartnerCompanyInviteDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsInt()
+  @Type(() => Number)
+  partnerTenantId!: number;
+
+  @IsInt()
+  @Type(() => Number)
+  projectId!: number;
+
+  @IsIn(['share_all_project', 'pick'])
+  shareMode!: 'share_all_project' | 'pick';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Type(() => Number)
+  resourceIds?: number[];
+
+  @IsOptional()
+  @IsIn(['view', 'edit', 'manage'])
+  projectPermission?: 'view' | 'edit' | 'manage';
+
+  @IsOptional()
+  @IsIn(['view', 'use', 'manage'])
+  resourcePermission?: 'view' | 'use' | 'manage';
+
+  @IsOptional()
+  @IsString()
+  validFrom?: string;
+
+  @IsOptional()
+  @IsString()
+  validUntil?: string | null;
+}
+
+export class PlannerAssetShareDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsInt()
+  @Type(() => Number)
+  partnerTenantId!: number;
+
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Type(() => Number)
+  resourceIds!: number[];
+
+  @IsOptional()
+  @IsIn(['view', 'use', 'manage'])
+  permissionLevel?: 'view' | 'use' | 'manage';
+
+  @IsOptional()
+  @IsString()
+  validFrom?: string;
+
+  @IsOptional()
+  @IsString()
+  validUntil?: string | null;
+}
+
+export class PlannerGuestInviteCreateDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsInt()
+  @Type(() => Number)
+  plannerGuestId!: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  @Max(90)
+  expiresInDays?: number;
+}
+
+export class PlannerGuestPortalTokenDto {
+  @IsString()
+  @MaxLength(128)
+  inviteToken!: string;
+}
+
+export class PlannerGuestPortalTaskUpdateDto {
+  @IsString()
+  @MaxLength(128)
+  inviteToken!: string;
+
+  @IsInt()
+  @Type(() => Number)
+  taskId!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  description?: string;
 }

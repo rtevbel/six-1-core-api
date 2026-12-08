@@ -20,7 +20,14 @@ describe('planner-manage-catalog', () => {
       expect(entry.objectType).toMatch(/^planner_manage_/);
       expect(entry.processKey).toMatch(/^planner\.manage\./);
       expect(entry.fields.length).toBeGreaterThan(0);
+      expect(entry.liveTarget).toBeTruthy();
     }
+    expect(buildManageCategoryCatalogEntry('project').configObjectBindingMode).toBe(
+      'sor_bound',
+    );
+    expect(
+      buildManageCategoryCatalogEntry('material').configObjectBindingMode,
+    ).toBe('standalone');
   });
 
   it('keeps name required on every category schema', () => {

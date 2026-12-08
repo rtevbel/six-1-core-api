@@ -77,6 +77,11 @@ export const PLANNER_MANAGE_CATEGORY_FIELDS: Record<
   ],
   partner: [
     CORE.name,
+    field('partnerKind', 'Partner kind', 'enum', {
+      required: true,
+      enumValues: ['company', 'guest'],
+    }),
+    field('partnerTenantId', 'Partner tenant id', 'integer'),
     field('discipline', 'Discipline', 'string', { maxLength: 128 }),
     field('crews', 'Crews', 'number'),
     field('status', 'Status', 'enum', {

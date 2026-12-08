@@ -9,7 +9,10 @@ import { ScheduledTaskEntity } from '../entities/scheduled_task.entity';
 import { ScheduleScenariosService } from './schedule-scenarios.service';
 import { SchedulingRequirementsService } from '../requirements/scheduling-requirements.service';
 import { ScenarioPlanningService } from '../planning/scenario-planning.service';
-import { PlannerManageService } from '../planning/planner-manage.service';
+import {
+  ManagePublishResult,
+  PlannerManagePublishService,
+} from '../planning/planner-manage-publish.service';
 import { ScenarioAuditService } from './scenario-audit.service';
 import { ConstraintCapacityEngine } from '../constraints/constraint-capacity.engine';
 import { SchedulerService } from '../services/scheduler.service';
@@ -33,7 +36,7 @@ export class PromoteOrchestratorService {
     private readonly execution: SchedulerService,
     private readonly resourceAssignments: ResourceAssignmentsService,
     private readonly audit: ScenarioAuditService,
-    private readonly plannerManage: PlannerManageService,
+    private readonly managePublish: PlannerManagePublishService,
     private readonly tenantUsers: TenantUsersService,
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
@@ -57,7 +60,7 @@ export class PromoteOrchestratorService {
     requirementId: number;
     promotedTaskIds: number[];
     softConflicts: ConstraintConflict[];
-    managePublish: { committedCount: number; recordKeys: string[] };
+    managePublish: ManagePublishResult;
   }> {
     await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
 
@@ -301,10 +304,11 @@ export class PromoteOrchestratorService {
       graphJson,
       createdBy: userId,
     });
-    const managePublish = await this.plannerManage.stampCommittedForPromote(
+    const managePublish = await this.managePublish.publishForPromote(
       scenario.scheduleScenarioId,
       input.tenantId,
       scenario.revision,
+      userId,
       scenario.promotedAt ?? new Date(),
     );
 

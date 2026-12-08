@@ -120,6 +120,22 @@ describe('PlannerManageService', () => {
 
     const events = { emit: jest.fn() };
 
+    const guestRepo = {
+      find: jest.fn().mockResolvedValue([]),
+    };
+    const projectRepo = { find: jest.fn().mockResolvedValue([]) };
+    const resourceRepo = { find: jest.fn().mockResolvedValue([]) };
+    const teamRepo = { find: jest.fn().mockResolvedValue([]) };
+    const configObjectRepo = {
+      createQueryBuilder: jest.fn(() => ({
+        innerJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getOne: jest.fn().mockResolvedValue(null),
+      })),
+    };
+    const customInstanceRepo = { find: jest.fn().mockResolvedValue([]) };
+
     const service = new PlannerManageService(
       tenantUsers as any,
       requirements as any,
@@ -127,12 +143,24 @@ describe('PlannerManageService', () => {
       events as any,
       scenarioRepo as any,
       manageRepo as any,
+      guestRepo as any,
+      projectRepo as any,
+      resourceRepo as any,
+      teamRepo as any,
+      configObjectRepo as any,
+      customInstanceRepo as any,
     );
 
     return {
       service,
       scenarioRepo,
       manageRepo,
+      guestRepo,
+      projectRepo,
+      resourceRepo,
+      teamRepo,
+      configObjectRepo,
+      customInstanceRepo,
       requirements,
       tenantUsers,
       events,
@@ -149,6 +177,75 @@ describe('PlannerManageService', () => {
     expect(result.items).toEqual([]);
     expect(result.total).toBe(0);
     expect(result.revision).toBe(4);
+  });
+
+  it('includeLive merges unlinked SoR projects alongside drafts', async () => {
+    const draft = {
+      scheduleScenarioManageRecordId: 1,
+      tenantId: 20,
+      scheduleScenarioId: 12,
+      recordKey: 'draft-1',
+      category: 'project',
+      name: 'Draft Annex',
+      parentRecordKey: null,
+      linkedMasterId: null,
+      attrs: {},
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-01T00:00:00.000Z'),
+    } as ScheduleScenarioManageRecordEntity;
+    const linkedDraft = {
+      ...draft,
+      scheduleScenarioManageRecordId: 2,
+      recordKey: 'draft-2',
+      name: 'Linked copy',
+      linkedMasterId: 9,
+    } as ScheduleScenarioManageRecordEntity;
+
+    const { service, projectRepo } = buildService({
+      rows: [draft, linkedDraft],
+    });
+    projectRepo.find.mockResolvedValue([
+      {
+        projectId: 4,
+        name: 'Harbor Rd heat pump',
+        projectIdentifier: 'HR-HP',
+        description: 'Live',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+      },
+      {
+        projectId: 9,
+        name: 'Already linked',
+        projectIdentifier: 'LINK',
+        description: null,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+      },
+    ]);
+
+    const result = await service.list(1, {
+      tenantId: 20,
+      schedulingRequirementId: 5,
+      scheduleScenarioId: 12,
+      category: 'project',
+      includeLive: true,
+      page: 1,
+    });
+
+    expect(result.items.map((i) => i.recordKey)).toEqual([
+      'draft-1',
+      'draft-2',
+      'project-sor-4',
+    ]);
+    expect(
+      result.items.find((i) => i.recordKey === 'project-sor-4'),
+    ).toMatchObject({
+      source: 'sor',
+      linkedMasterId: 4,
+      name: 'Harbor Rd heat pump',
+      scheduleScenarioManageRecordId: null,
+    });
+    expect(result.total).toBe(3);
   });
 
   it('creates a person draft and bumps revision', async () => {
@@ -318,7 +415,8 @@ describe('PlannerManageService', () => {
       processKey: 'planner.manage.project',
       processTemplateName: 'Planner Manage — Project',
       templateSetKey: 'planner_manage',
-      configObjectBindingMode: 'standalone',
+      configObjectBindingMode: 'sor_bound',
+      liveTarget: 'projects',
       writesLiveMaster: false,
       resolveInstanceWith: 'recordKey',
     });

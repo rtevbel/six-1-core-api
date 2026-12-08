@@ -1,7 +1,9 @@
 import { ManageRecordCategory } from '../constants';
 
+export type PlannerManageRecordSource = 'draft' | 'sor' | 'partner';
+
 export interface PlannerManageRecordView {
-  scheduleScenarioManageRecordId: number;
+  scheduleScenarioManageRecordId: number | null;
   recordKey: string;
   category: ManageRecordCategory;
   name: string;
@@ -10,6 +12,8 @@ export interface PlannerManageRecordView {
   attrs: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+  /** draft = scenario Manage row; sor = live master; partner = shared-in human ref */
+  source: PlannerManageRecordSource;
 }
 
 /** Object Runner–compatible field descriptor for Manage scenario-draft forms. */
@@ -46,8 +50,19 @@ export interface PlannerManageCategoryCatalogEntry {
   templateSetKey: string;
   bindingMode: 'scenario_draft';
   runnerKind: 'scenario_draft';
-  /** Object Designer binding for the authored form object (seeded standalone). */
-  configObjectBindingMode: 'standalone';
+  /**
+   * Object Designer binding for the live target after Commit.
+   * Runtime Manage writes still use scenario_draft until Commit.
+   */
+  configObjectBindingMode: 'standalone' | 'sor_bound';
+  /** Live table or standalone instances after Commit. */
+  liveTarget:
+    | 'projects'
+    | 'resources'
+    | 'tenant_teams'
+    | 'config_custom_object_instances'
+    | 'planner_guests'
+    | 'partner_grants';
   fieldSchemaSource: 'manage_draft_attrs';
   resolveInstanceWith: 'recordKey';
   fields: PlannerManageFieldDescriptor[];
