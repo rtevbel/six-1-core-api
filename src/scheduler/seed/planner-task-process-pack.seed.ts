@@ -1,6 +1,13 @@
 import { QueryRunner } from 'typeorm';
 import { DEFAULT_COMPLETION_RULE } from '../../automation/process-step-object-binding.constants';
-import { getPlannerTaskFields } from '../planning/planner-task-fields';
+import {
+  buildPlannerTaskOdValidationJson,
+  mapPlannerTaskOdFieldType,
+} from '../planning/planner-task-od-field-map';
+import {
+  getPlannerTaskFields,
+  PLANNER_TASK_LEGACY_FIELD_KEYS,
+} from '../planning/planner-task-fields';
 
 export const PLANNER_TASK_TEMPLATE_SET_KEY = 'planner_task';
 export const PLANNER_TASK_OBJECT_TYPE = 'planner_task';
@@ -208,71 +215,94 @@ async function ensureConfigObject(
   return Number(inserted[0].id);
 }
 
-function mapFieldType(
-  dataType: string,
-): { fieldType: string; validation: Record<string, unknown> } {
-  switch (dataType) {
-    case 'number':
-    case 'integer':
-      return { fieldType: 'number', validation: { type: 'number' } };
-    case 'boolean':
-      return { fieldType: 'boolean', validation: { type: 'boolean' } };
-    case 'enum':
-      return { fieldType: 'select', validation: { type: 'string' } };
-    case 'datetime':
-      return {
-        fieldType: 'date',
-        validation: { type: 'string', format: 'date-time' },
-      };
-    case 'string_array':
-    case 'uuid_array':
-      return { fieldType: 'json', validation: { type: 'array' } };
-    default:
-      return { fieldType: 'text', validation: { type: 'string' } };
-  }
-}
-
 async function ensureFields(
   queryRunner: QueryRunner,
   configObjectId: number,
   creatorTenantUserId: number,
 ): Promise<void> {
+  if (PLANNER_TASK_LEGACY_FIELD_KEYS.length) {
+    await queryRunner.query(
+      `
+      DELETE FROM config_object_fields
+       WHERE config_object_id = ?
+         AND field_key IN (${PLANNER_TASK_LEGACY_FIELD_KEYS.map(() => '?').join(', ')})
+      `,
+      [configObjectId, ...PLANNER_TASK_LEGACY_FIELD_KEYS],
+    );
+  }
+
   const fields = getPlannerTaskFields();
   let order = 10;
   for (const f of fields) {
-    const mapped = mapFieldType(f.dataType);
-    const validation: Record<string, unknown> = { ...mapped.validation };
-    if (f.maxLength) validation.maxLength = f.maxLength;
-    if (f.enumValues?.length) validation.enum = f.enumValues;
+    const mapped = mapPlannerTaskOdFieldType(f);
+    const validation = buildPlannerTaskOdValidationJson(f);
+    const description = `Schedule task field (${f.path})`;
 
-    await queryRunner.query(
-      `
-      INSERT INTO config_object_fields (
-        config_object_id, field_key, label, description, field_type,
-        validation_json, default_value, is_required, is_system, order_index,
-        section_key, created_by, updated_by, created_at, updated_at
-      )
-      SELECT ?, ?, ?, ?, ?, CAST(? AS JSON), NULL, ?, 1, ?, 'schedule_task', ?, ?, NOW(6), NOW(6)
-      WHERE NOT EXISTS (
-        SELECT 1 FROM config_object_fields
-         WHERE config_object_id = ? AND field_key = ?
-      )
-      `,
-      [
-        configObjectId,
-        f.fieldKey,
-        f.label,
-        `Schedule task field (${f.path})`,
-        mapped.fieldType,
-        JSON.stringify(validation),
-        f.required ? 1 : 0,
-        order,
-        creatorTenantUserId,
-        creatorTenantUserId,
-        configObjectId,
-        f.fieldKey,
-      ],
-    );
+    const existing: Array<{ config_object_field_id: number }> =
+      await queryRunner.query(
+        `
+        SELECT config_object_field_id
+          FROM config_object_fields
+         WHERE config_object_id = ?
+           AND field_key = ?
+         LIMIT 1
+        `,
+        [configObjectId, f.fieldKey],
+      );
+
+    if (existing[0]?.config_object_field_id) {
+      await queryRunner.query(
+        `
+        UPDATE config_object_fields
+           SET label = ?,
+               description = ?,
+               field_type = ?,
+               validation_json = CAST(? AS JSON),
+               is_required = ?,
+               is_system = 1,
+               order_index = ?,
+               section_key = 'schedule_task',
+               updated_by = ?,
+               updated_at = NOW(6)
+         WHERE config_object_field_id = ?
+        `,
+        [
+          f.label,
+          description,
+          mapped.fieldType,
+          JSON.stringify(validation),
+          f.required ? 1 : 0,
+          order,
+          creatorTenantUserId,
+          Number(existing[0].config_object_field_id),
+        ],
+      );
+    } else {
+      await queryRunner.query(
+        `
+        INSERT INTO config_object_fields (
+          config_object_id, field_key, label, description, field_type,
+          validation_json, default_value, is_required, is_system, order_index,
+          section_key, created_by, updated_by, created_at, updated_at
+        ) VALUES (
+          ?, ?, ?, ?, ?, CAST(? AS JSON), NULL, ?, 1, ?,
+          'schedule_task', ?, ?, NOW(6), NOW(6)
+        )
+        `,
+        [
+          configObjectId,
+          f.fieldKey,
+          f.label,
+          description,
+          mapped.fieldType,
+          JSON.stringify(validation),
+          f.required ? 1 : 0,
+          order,
+          creatorTenantUserId,
+          creatorTenantUserId,
+        ],
+      );
+    }
     order += 10;
   }
 }

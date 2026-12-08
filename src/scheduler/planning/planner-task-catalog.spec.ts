@@ -22,6 +22,14 @@ describe('planner-task-catalog', () => {
     expect(entry.fields.some((f) => f.fieldKey === 'taskName' && f.required)).toBe(
       true,
     );
+    expect(
+      entry.fields.some(
+        (f) =>
+          f.fieldKey === 'projectId' &&
+          f.dataType === 'lookup' &&
+          f.lookupSelect?.dataRef === 'planner.requirement.projects',
+      ),
+    ).toBe(true);
     expect(entry.interimCrudPatterns.upsert).toBe(
       'v0.1_scheduler_planner_task_upsert',
     );

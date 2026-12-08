@@ -16,12 +16,23 @@ export interface PlannerManageRecordView {
   source: PlannerManageRecordSource;
 }
 
-/** Object Runner–compatible field descriptor for Manage scenario-draft forms. */
+/** Lookup-select authoring embedded in OD `validation_json` for Runner options. */
+export interface PlannerFieldLookupSelect {
+  dataRef: string;
+  valueKey: string;
+  labelKey: string;
+  multi?: boolean;
+  searchable?: boolean;
+  queryDefaults?: Record<string, unknown>;
+}
+
+/** Object Runner–compatible field descriptor for Manage / Schedule task forms. */
 export interface PlannerManageFieldDescriptor {
   fieldKey: string;
   label: string;
   dataType:
     | 'string'
+    | 'text_long'
     | 'number'
     | 'integer'
     | 'boolean'
@@ -29,10 +40,25 @@ export interface PlannerManageFieldDescriptor {
     | 'uuid'
     | 'uuid_array'
     | 'string_array'
-    | 'datetime';
+    | 'datetime'
+    /** Single-select backed by `_six1LookupSelectAuthoring` (projects, people, …). */
+    | 'lookup'
+    /** Multi-select lookup (partners, equipment, …). */
+    | 'multi_lookup'
+    /**
+     * Structured JSON array (materials `{recordKey,qty}`, predecessors
+     * `{dependsOnTaskId,dependencyType,lagDays}`).
+     */
+    | 'structured_json';
   required: boolean;
   maxLength?: number;
   enumValues?: string[];
+  /** Display labels for `enumValues` (UAT copy: Planning, not `plan`). */
+  enumLabels?: Record<string, string>;
+  /** Runner lookup options; written into validation_json for OD/FE. */
+  lookupSelect?: PlannerFieldLookupSelect;
+  /** JSON Schema `items` (and related) for structured_json fields. */
+  jsonItemSchema?: Record<string, unknown>;
   /** Where the value lives on upsert payload (`name` vs `attrs.x`). */
   path: string;
 }
