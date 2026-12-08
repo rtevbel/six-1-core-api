@@ -85,8 +85,8 @@ export interface PlannerManageCategoryCatalogEntry {
 export interface PlannerTaskProcessCatalogEntry {
   tabLabel: 'Tasks';
   upsertViaManage: false;
-  /** Interim until Object Runner hosts the UAT Schedule task modal body. */
-  openTaskSheet: true;
+  /** false = Object Runner hosts Schedule task modal body (create/edit). */
+  openTaskSheet: boolean;
   hostInScheduleTaskModal: true;
   objectType: string;
   templateSetKey: string;
@@ -119,7 +119,7 @@ export interface PlannerManageCatalogView {
   categories: PlannerManageCategoryCatalogEntry[];
   /**
    * Tasks: Dynamic Process + standalone `planner_task` (UAT Schedule task shell).
-   * Interim `openTaskSheet` remains true until FE Runner cutover.
+   * `openTaskSheet: false` → FE hosts Object Runner for create/edit.
    */
   tasksTab: PlannerTaskProcessCatalogEntry;
 }

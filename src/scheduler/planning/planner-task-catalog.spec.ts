@@ -6,7 +6,7 @@ describe('planner-task-catalog', () => {
     expect(entry).toMatchObject({
       tabLabel: 'Tasks',
       upsertViaManage: false,
-      openTaskSheet: true,
+      openTaskSheet: false,
       hostInScheduleTaskModal: true,
       objectType: 'planner_task',
       templateSetKey: 'planner_task',

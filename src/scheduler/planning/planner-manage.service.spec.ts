@@ -396,7 +396,7 @@ describe('PlannerManageService', () => {
     expect(result.tasksTab).toMatchObject({
       tabLabel: 'Tasks',
       upsertViaManage: false,
-      openTaskSheet: true,
+      openTaskSheet: false,
       hostInScheduleTaskModal: true,
       objectType: 'planner_task',
       createProcessKey: 'planner.task.create',

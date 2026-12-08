@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { RpcException } from '@nestjs/microservices';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DataSource, Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { ScheduleScenarioEntity } from '../entities/schedule_scenario.entity';
 import { ScenarioPlannedTaskEntity } from '../entities/scenario_planned_task.entity';
 import { ScenarioPlannedShiftEntity } from '../entities/scenario_planned_shift.entity';
@@ -24,11 +25,13 @@ import {
 import { NO_RECORD_FOUND_MESSAGE } from '../../common/constants';
 import { TenantUsersService } from '../../tenants/tenant_users/tenant_users.service';
 import { TaskEntity } from '../../projects/tasks/entities/task.entity';
+import { ProjectEntity } from '../../projects/entities/project.entity';
 import { PlannerSheetExtras } from '../interfaces/planner-sheet-extras.interface';
 import {
   normalizeSheetExtras,
   sheetExtrasFromEntity,
 } from './planner-sheet-extras.util';
+import { resolveTenantUserActorId } from '../../common/utils/resolve-tenant-user-actor.util';
 
 @Injectable()
 export class ScenarioPlanningService {
@@ -52,6 +55,165 @@ export class ScenarioPlanningService {
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
   ) {}
+
+  /**
+   * Create a live Task under projectId, then plan it on the scenario.
+   * Used by + Task Runner create (taskId omitted on upsert).
+   */
+  async createAndUpsertPlannedTask(
+    userId: number,
+    input: {
+      tenantId: number;
+      scheduleScenarioId: number;
+      projectId: number;
+      plannedStartUtc: Date;
+      plannedEndUtc: Date;
+      tzUsed?: string;
+      priority?: number;
+      taskStatusId?: number | null;
+      notes?: string | null;
+      planningKind?: ScenarioPlanningKind;
+      deadlineUtc?: Date | null;
+      isPlanned?: boolean;
+      isReady?: boolean;
+      readyPct?: number;
+      isMilestone?: boolean;
+      planningPhase?: PlannerPlanningPhase;
+      taskName: string;
+      expectedRevision?: number;
+      sheetExtras?: PlannerSheetExtras | null;
+      shifts?: Array<{
+        sequenceNo: number;
+        tenantUserId?: number | null;
+        resourceId?: number | null;
+        plannedStartUtc: Date;
+        plannedEndUtc: Date;
+      }>;
+      assignments?: Array<{
+        resourceId: number;
+        assignedStart: Date;
+        assignedEnd: Date;
+        scenarioPlannedShiftId?: number | null;
+      }>;
+    },
+  ): Promise<{
+    plannedTask: ScenarioPlannedTaskEntity;
+    conflicts: ConstraintConflict[];
+    revision: number;
+  }> {
+    await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
+    const scenario = await this.loadEditableScenario(
+      input.scheduleScenarioId,
+      input.tenantId,
+    );
+    assertExpectedRevision(scenario, input.expectedRevision);
+    const requirement = await this.requirements.findOneOrFail(
+      scenario.schedulingRequirementId,
+      input.tenantId,
+    );
+    assertRequirementOpen(requirement.status);
+
+    const taskName = input.taskName.trim();
+    if (!taskName) {
+      throw new RpcException({
+        statusCode: 400,
+        message: 'taskName is required when creating a planned task',
+      });
+    }
+
+    await this.assertProjectInRequirementScope(requirement, input.projectId);
+
+    const project = await this.dataSource.getRepository(ProjectEntity).findOne({
+      where: { projectId: input.projectId, tenantId: input.tenantId },
+    });
+    if (!project) {
+      throw new RpcException({
+        statusCode: 404,
+        message: NO_RECORD_FOUND_MESSAGE,
+      });
+    }
+
+    const actorTenantUserId = await resolveTenantUserActorId(
+      this.dataSource.manager,
+      input.tenantId,
+      userId,
+    );
+
+    const sample = await this.taskRepo.findOne({
+      where: { tenantId: input.tenantId, projectId: input.projectId },
+      order: { taskId: 'ASC' },
+    });
+    const taskStatusId = input.taskStatusId ?? sample?.taskStatusId ?? null;
+    if (taskStatusId == null || !Number.isInteger(taskStatusId) || taskStatusId < 1) {
+      throw new RpcException({
+        statusCode: 400,
+        message:
+          'No task status available for create; pass taskStatusId or seed project tasks',
+      });
+    }
+
+    const createdTask = await this.taskRepo.save(
+      this.taskRepo.create({
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        taskIdentifier: `planner-task-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`,
+        name: taskName,
+        taskStatusId,
+        priority: 'medium',
+        statusControl: 'manual',
+        schedulingMode: 'manual',
+        createdBy: actorTenantUserId,
+        updatedBy: actorTenantUserId,
+      }),
+    );
+
+    return this.upsertPlannedTask(userId, {
+      ...input,
+      taskId: createdTask.taskId,
+      taskName,
+    });
+  }
+
+  private async assertProjectInRequirementScope(
+    requirement: {
+      scopeType: string;
+      primaryProjectId: number | null;
+      schedulingRequirementId: number;
+    },
+    projectId: number,
+  ): Promise<void> {
+    if (requirement.scopeType === 'project') {
+      if (requirement.primaryProjectId !== projectId) {
+        throw new RpcException({
+          statusCode: 400,
+          message: 'Project is outside requirement membership scope',
+        });
+      }
+      return;
+    }
+
+    if (requirement.primaryProjectId === projectId) {
+      return;
+    }
+
+    const memberProjectOk = await this.dataSource.query(
+      `SELECT 1 AS ok
+         FROM scheduling_requirement_members
+        WHERE scheduling_requirement_id = ?
+          AND member_type = 'project'
+          AND member_id = ?
+        LIMIT 1`,
+      [requirement.schedulingRequirementId, projectId],
+    );
+    if (memberProjectOk?.[0]?.ok) {
+      return;
+    }
+
+    throw new RpcException({
+      statusCode: 400,
+      message: 'Project is outside requirement membership scope',
+    });
+  }
 
   async upsertPlannedTask(
     userId: number,
