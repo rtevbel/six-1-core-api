@@ -12,6 +12,7 @@ import { ConfigObjectEntity } from '../../config_objects/entities/config_object.
 import { ConfigCustomObjectInstanceEntity } from '../../config_objects/entities/config_custom_object_instance.entity';
 import { ManageRecordCategory } from '../constants';
 import { PLANNER_MANAGE_TEMPLATE_SET_KEY } from '../seed/planner-manage-process-pack.seed';
+import { resolveTenantUserActorId } from '../../common/utils/resolve-tenant-user-actor.util';
 
 export type ManagePublishCategoryResult = {
   category: ManageRecordCategory;
@@ -89,6 +90,12 @@ export class PlannerManagePublishService {
         ConfigCustomObjectInstanceEntity,
       );
       const configObjectRepo = manager.getRepository(ConfigObjectEntity);
+      // JWT actor is often users.user_id; material instances FK tenant_users.
+      const actorTenantUserId = await resolveTenantUserActorId(
+        manager,
+        tenantId,
+        actorUserId,
+      );
 
       // Parent projects first
       const ordered = [...rows].sort((a, b) => {
@@ -185,7 +192,7 @@ export class PlannerManagePublishService {
               customInstanceRepo,
               row,
               tenantId,
-              actorUserId,
+              actorTenantUserId,
             );
             masterId = result.masterId;
             created = result.created;

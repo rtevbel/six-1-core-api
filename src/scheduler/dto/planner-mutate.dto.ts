@@ -12,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -100,6 +101,7 @@ export class PlannerSheetExtrasDto {
 
 /**
  * Upsert a planned task from the Planner task sheet (core + rich extras).
+ * Omit `taskId` to create a new Task under `projectId`, then plan it.
  */
 export class PlannerTaskUpsertDto {
   @IsInt()
@@ -110,9 +112,16 @@ export class PlannerTaskUpsertDto {
   @Type(() => Number)
   scheduleScenarioId!: number;
 
+  @IsOptional()
   @IsInt()
   @Type(() => Number)
-  taskId!: number;
+  taskId?: number;
+
+  /** Required when creating (taskId omitted). */
+  @ValidateIf((o: PlannerTaskUpsertDto) => o.taskId == null)
+  @IsInt()
+  @Type(() => Number)
+  projectId?: number;
 
   @IsDateString()
   plannedStartUtc!: string;
@@ -173,6 +182,7 @@ export class PlannerTaskUpsertDto {
   @Type(() => Boolean)
   isMilestone?: boolean;
 
+  /** Required when creating (taskId omitted) — enforced in service. */
   @IsOptional()
   @IsString()
   @MaxLength(255)
@@ -322,8 +332,13 @@ export class PlannerSuggestDto {
 
 /**
  * Impact Apply: persist placement (upsert) and append constraint event log.
+ * Always targets an existing scoped task (taskId required).
  */
 export class PlannerImpactApplyDto extends PlannerTaskUpsertDto {
+  @IsInt()
+  @Type(() => Number)
+  declare taskId: number;
+
   @IsOptional()
   @IsBoolean()
   @Type(() => Boolean)

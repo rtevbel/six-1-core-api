@@ -32,6 +32,9 @@ describe('PlannerManagePublishService', () => {
     const dataSource = {
       transaction: jest.fn(async (fn: (m: any) => Promise<void>) =>
         fn({
+          query: jest
+            .fn()
+            .mockResolvedValue([{ tenant_user_id: 1 }]),
           getRepository: (entity: { name: string }) => {
             if (entity.name === 'ScheduleScenarioManageRecordEntity') {
               return manageRepo;
@@ -96,6 +99,9 @@ describe('PlannerManagePublishService', () => {
     const dataSource = {
       transaction: jest.fn(async (fn: (m: any) => Promise<void>) =>
         fn({
+          query: jest
+            .fn()
+            .mockResolvedValue([{ tenant_user_id: 1 }]),
           getRepository: () => manageRepo,
         }),
       ),

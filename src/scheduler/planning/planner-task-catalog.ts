@@ -30,8 +30,8 @@ export function buildPlannerTaskProcessCatalog(): PlannerTaskProcessCatalogEntry
   return {
     tabLabel: 'Tasks',
     upsertViaManage: false,
-    /** Interim: FE may still open hardcoded sheet until Runner host lands. */
-    openTaskSheet: true,
+    /** Runner hosts Schedule task modal; interim polished sheet retired. */
+    openTaskSheet: false,
     hostInScheduleTaskModal: true,
     objectType: PLANNER_TASK_OBJECT_TYPE,
     templateSetKey: PLANNER_TASK_TEMPLATE_SET_KEY,

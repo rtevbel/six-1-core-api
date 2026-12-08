@@ -94,10 +94,9 @@ export class PlannerMutateService {
         ? undefined
         : normalizeSheetExtras(dto.sheetExtras);
 
-    const result = await this.planning.upsertPlannedTask(userId, {
+    const shared = {
       tenantId: dto.tenantId,
       scheduleScenarioId: dto.scheduleScenarioId,
-      taskId: dto.taskId,
       plannedStartUtc: start,
       plannedEndUtc: end,
       tzUsed: dto.tzUsed,
@@ -120,8 +119,37 @@ export class PlannerMutateService {
       expectedRevision: dto.expectedRevision,
       sheetExtras,
       shifts,
-    });
+    };
 
+    const creating = dto.taskId == null;
+    if (creating) {
+      if (dto.projectId == null) {
+        throw new RpcException({
+          statusCode: 400,
+          message: 'projectId is required when creating a planned task',
+        });
+      }
+      const name = dto.taskName?.trim();
+      if (!name) {
+        throw new RpcException({
+          statusCode: 400,
+          message: 'taskName is required when creating a planned task',
+        });
+      }
+    }
+
+    const result = creating
+      ? await this.planning.createAndUpsertPlannedTask(userId, {
+          ...shared,
+          projectId: dto.projectId!,
+          taskName: dto.taskName!.trim(),
+        })
+      : await this.planning.upsertPlannedTask(userId, {
+          ...shared,
+          taskId: dto.taskId!,
+        });
+
+    const taskId = result.plannedTask.taskId;
     const extrasForConflict =
       sheetExtras ??
       sheetExtrasFromEntity(result.plannedTask.sheetExtras) ??
@@ -129,7 +157,7 @@ export class PlannerMutateService {
     const conflicts = [
       ...result.conflicts,
       ...this.sheetExtraConflicts(
-        dto.taskId,
+        taskId,
         result.plannedTask.planningKind,
         extrasForConflict,
       ),
@@ -138,7 +166,7 @@ export class PlannerMutateService {
     return {
       tenantId: dto.tenantId,
       scheduleScenarioId: dto.scheduleScenarioId,
-      taskId: dto.taskId,
+      taskId,
       revision: result.revision,
       plannedTask: this.mapPlannedTaskView(result.plannedTask),
       conflicts,
@@ -280,8 +308,9 @@ export class PlannerMutateService {
       !!dto.acknowledgeOverride,
     );
 
+    const impactTaskId = upserted.taskId;
     const afterWindows = {
-      [String(dto.taskId)]: {
+      [String(impactTaskId)]: {
         plannedStartUtc: upserted.plannedTask.plannedStartUtc,
         plannedEndUtc: upserted.plannedTask.plannedEndUtc,
         tenantUserId: upserted.plannedTask.tenantUserId,
@@ -310,7 +339,7 @@ export class PlannerMutateService {
       scheduleScenarioId: dto.scheduleScenarioId,
       action,
       conflictCodes: upserted.conflicts.map((c) => c.code),
-      taskIds: [dto.taskId],
+      taskIds: [impactTaskId],
       resourceIds: resourceIds.length ? resourceIds : null,
       beforeWindows,
       afterWindows,

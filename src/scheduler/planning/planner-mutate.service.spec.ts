@@ -21,39 +21,46 @@ describe('PlannerMutateService', () => {
     plannedTasks?: unknown[];
     validateResults?: Array<{ hard: unknown[]; soft: unknown[] }>;
   } = {}) {
-    const planning = {
-      upsertPlannedTask: jest.fn().mockResolvedValue(
-        overrides.upsertResult ?? {
-          revision: 5,
-          conflicts: [],
-          plannedTask: {
-            scenarioPlannedTaskId: 9,
-            taskId: 101,
+    const defaultUpsert = {
+      revision: 5,
+      conflicts: [],
+      plannedTask: {
+        scenarioPlannedTaskId: 9,
+        taskId: 101,
+        plannedStartUtc: new Date('2026-10-08T08:00:00.000Z'),
+        plannedEndUtc: new Date('2026-10-08T12:00:00.000Z'),
+        tzUsed: 'UTC',
+        planningKind: 'task',
+        planningPhase: 'plan',
+        deadlineUtc: null,
+        notes: 'Cable pull',
+        isPlanned: true,
+        isReady: false,
+        readyPct: 0,
+        isMilestone: false,
+        priority: 0,
+        taskStatusId: null,
+        sheetExtras: null,
+        shifts: [
+          {
+            sequenceNo: 1,
+            tenantUserId: 55,
+            resourceId: null,
             plannedStartUtc: new Date('2026-10-08T08:00:00.000Z'),
             plannedEndUtc: new Date('2026-10-08T12:00:00.000Z'),
-            tzUsed: 'UTC',
-            planningKind: 'task',
-            planningPhase: 'plan',
-            deadlineUtc: null,
-            notes: 'Cable pull',
-            isPlanned: true,
-            isReady: false,
-            readyPct: 0,
-            isMilestone: false,
-            priority: 0,
-            taskStatusId: null,
-            sheetExtras: null,
-            shifts: [
-              {
-                sequenceNo: 1,
-                tenantUserId: 55,
-                resourceId: null,
-                plannedStartUtc: new Date('2026-10-08T08:00:00.000Z'),
-                plannedEndUtc: new Date('2026-10-08T12:00:00.000Z'),
-              },
-            ],
-            assignments: [],
           },
+        ],
+        assignments: [],
+      },
+    };
+    const planning = {
+      upsertPlannedTask: jest.fn().mockResolvedValue(
+        overrides.upsertResult ?? defaultUpsert,
+      ),
+      createAndUpsertPlannedTask: jest.fn().mockResolvedValue(
+        overrides.upsertResult ?? {
+          ...defaultUpsert,
+          plannedTask: { ...defaultUpsert.plannedTask, taskId: 909 },
         },
       ),
       removePlannedTask: jest.fn().mockResolvedValue(
@@ -200,12 +207,54 @@ describe('PlannerMutateService', () => {
         ],
       }),
     );
+    expect(planning.createAndUpsertPlannedTask).not.toHaveBeenCalled();
     expect(result.revision).toBe(5);
+    expect(result.taskId).toBe(101);
     expect(result.plannedTask.tenantUserId).toBe(55);
     expect(result.plannedTask.notes).toBe('Cable pull');
     expect(result.plannedTask.sheetExtras).toBeNull();
     expect(result.conflictSummary).toEqual({ hard: 0, soft: 0 });
     expect(result).not.toHaveProperty('shifts');
+  });
+
+  it('creates via createAndUpsert when taskId omitted', async () => {
+    const { service, planning } = buildService();
+
+    const result = await service.upsertTask(1, {
+      tenantId: 20,
+      scheduleScenarioId: 12,
+      projectId: 4,
+      taskName: 'Set heat pump',
+      plannedStartUtc: '2026-09-07T14:00:00.000Z',
+      plannedEndUtc: '2026-09-07T18:00:00.000Z',
+      planningKind: 'task',
+      expectedRevision: 4,
+    });
+
+    expect(planning.createAndUpsertPlannedTask).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        projectId: 4,
+        taskName: 'Set heat pump',
+        expectedRevision: 4,
+      }),
+    );
+    expect(planning.upsertPlannedTask).not.toHaveBeenCalled();
+    expect(result.taskId).toBe(909);
+    expect(result.revision).toBe(5);
+  });
+
+  it('rejects create without projectId', async () => {
+    const { service } = buildService();
+    await expect(
+      service.upsertTask(1, {
+        tenantId: 20,
+        scheduleScenarioId: 12,
+        taskName: 'Orphan',
+        plannedStartUtc: '2026-09-07T14:00:00.000Z',
+        plannedEndUtc: '2026-09-07T18:00:00.000Z',
+      }),
+    ).rejects.toBeInstanceOf(RpcException);
   });
 
   it('upserts rich sheet extras and returns them on plannedTask', async () => {
