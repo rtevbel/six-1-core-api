@@ -1,7 +1,11 @@
 export type PlannerNotifyEventType =
   | 'scheduler.scenario.updated'
   | 'scheduler.scenario.promoted'
-  | 'scheduler.conflicts.changed';
+  | 'scheduler.conflicts.changed'
+  | 'scheduler.collab.presence'
+  | 'scheduler.collab.lock'
+  | 'scheduler.collab.comment'
+  | 'scheduler.collab.takeover';
 
 /** Optional hint for FE query invalidation; unknown values → refetch all scenario reads. */
 export type PlannerNotifyCause =
@@ -25,11 +29,20 @@ export type PlannerNotifyCause =
 export interface PlannerNotifyPayload {
   type: PlannerNotifyEventType;
   tenantId: number;
-  requirementId: number;
+  requirementId?: number;
   scenarioId: number | null;
   revision?: number | null;
   changedAt: string;
   actorId?: number | null;
+  actorHomeTenantId?: number | null;
   count?: number;
   cause?: PlannerNotifyCause;
+  /** Collab extras (presence / lock / comment) */
+  plannedTaskId?: number | null;
+  holderUserId?: number | null;
+  holderHomeTenantId?: number | null;
+  expiresAt?: string | null;
+  action?: string;
+  commentId?: number | null;
+  users?: unknown[];
 }

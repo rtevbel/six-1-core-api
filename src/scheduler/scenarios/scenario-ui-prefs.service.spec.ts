@@ -9,6 +9,7 @@ describe('ScheduleScenariosService ui_prefs (Week 9)', () => {
   function build(overrides: {
     scenario?: Record<string, unknown>;
     assertTenantAccess?: jest.Mock;
+    assertAccess?: jest.Mock;
   } = {}) {
     const scenario = {
       scheduleScenarioId: 12,
@@ -47,6 +48,14 @@ describe('ScheduleScenariosService ui_prefs (Week 9)', () => {
       {
         assertTenantAccess:
           overrides.assertTenantAccess ?? tenantUsers.assertTenantAccess,
+      } as any,
+      {
+        assertAccess:
+          overrides.assertAccess ??
+          jest.fn().mockResolvedValue({ collaboratorKind: 'host' }),
+        assertRequirementAccess: jest
+          .fn()
+          .mockResolvedValue({ collaboratorKind: 'host' }),
       } as any,
       {} as any,
       events as any,
@@ -131,13 +140,13 @@ describe('ScheduleScenariosService ui_prefs (Week 9)', () => {
   });
 
   it('getUiPrefs tenant forbidden', async () => {
-    const assertTenantAccess = jest.fn().mockRejectedValue(
+    const assertAccess = jest.fn().mockRejectedValue(
       new RpcException({
         statusCode: 403,
         message: 'Tenant scope mismatch',
       }),
     );
-    const { service } = build({ assertTenantAccess });
+    const { service } = build({ assertAccess });
     await expect(
       service.getUiPrefs(1, { tenantId: 99, scheduleScenarioId: 12 }),
     ).rejects.toBeInstanceOf(RpcException);

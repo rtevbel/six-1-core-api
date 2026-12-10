@@ -5,6 +5,13 @@ describe('PlannerPhaseDockService (Week 11)', () => {
   const tenantUsers = {
     assertTenantAccess: jest.fn().mockResolvedValue({ tenantId: 20 }),
   };
+  const collaboratorAccess = {
+    assertAccess: jest.fn().mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+    }),
+  };
 
   function buildService() {
     const scenario = {
@@ -88,6 +95,7 @@ describe('PlannerPhaseDockService (Week 11)', () => {
       requirements as any,
       audit as any,
       events as any,
+      collaboratorAccess as any,
       scenarioRepo as any,
       plannedTaskRepo as any,
       shiftRepo as any,
@@ -100,6 +108,11 @@ describe('PlannerPhaseDockService (Week 11)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     tenantUsers.assertTenantAccess.mockResolvedValue({ tenantId: 20 });
+    collaboratorAccess.assertAccess.mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+    });
   });
 
   it('returns phase counts, templates, and tasksByPhase', async () => {
@@ -196,7 +209,7 @@ describe('PlannerPhaseDockService (Week 11)', () => {
   });
 
   it('rejects tenant mismatch on phase dock', async () => {
-    tenantUsers.assertTenantAccess.mockRejectedValue(
+    collaboratorAccess.assertAccess.mockRejectedValue(
       new RpcException({
         statusCode: 403,
         message: 'Tenant scope mismatch',

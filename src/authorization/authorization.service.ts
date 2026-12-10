@@ -78,12 +78,21 @@ export class AuthorizationService {
   ): Promise<Set<PermissionName>> {
     const qb = this.basePermissionQuery();
 
+    // Include global user_roles and tenant_user_roles (partner planner roles, etc.).
+    // leftJoin on ur so roles that exist only on tenant_user_roles still resolve.
     qb.andWhere(
       new Brackets((where) => {
         where.where('ur.user_id = :userId', { userId });
 
         if (tenantUserId) {
           where.orWhere('tur.tenant_user_id = :tenantUserId', { tenantUserId });
+        } else {
+          where.orWhere(
+            `tur.tenant_user_id IN (
+              SELECT tu.tenant_user_id FROM tenant_users tu WHERE tu.user_id = :tuUserId
+            )`,
+            { tuUserId: userId },
+          );
         }
       }),
     );
@@ -111,7 +120,7 @@ export class AuthorizationService {
         'rp',
         'rp.permission_id = pd.permission_id',
       )
-      .innerJoin(
+      .leftJoin(
         this.userRoleRepository.metadata.tableName,
         'ur',
         'ur.role_id = rp.role_id',

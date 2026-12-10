@@ -15,6 +15,9 @@ import {
 import {
   PLANNER_EVENTS_REDIS_CHANNEL_PREFIX,
   PLANNER_EVENTS_REDIS_CHANNEL_SUFFIX,
+  SCHEDULER_DOMAIN_EVENT_COLLAB_COMMENT,
+  SCHEDULER_DOMAIN_EVENT_COLLAB_LOCK,
+  SCHEDULER_DOMAIN_EVENT_COLLAB_PRESENCE,
   SCHEDULER_DOMAIN_EVENT_CONFLICTS_CHANGED,
   SCHEDULER_DOMAIN_EVENT_SCENARIO_PROMOTED,
   SCHEDULER_DOMAIN_EVENT_SCENARIO_UPDATED,
@@ -33,8 +36,16 @@ type DomainPayload = {
   revision?: number | null;
   actorId?: number | null;
   actorUserId?: number | null;
+  actorHomeTenantId?: number | null;
   count?: number;
   cause?: PlannerNotifyCause;
+  plannedTaskId?: number | null;
+  holderUserId?: number | null;
+  holderHomeTenantId?: number | null;
+  expiresAt?: string | null;
+  action?: string;
+  commentId?: number | null;
+  users?: unknown[];
 };
 
 /**
@@ -130,6 +141,52 @@ export class PlannerEventsRedisBridge
       actorId: payload.actorId ?? payload.actorUserId ?? null,
       count: payload.count,
       cause: payload.cause ?? 'conflicts',
+    });
+  }
+
+  @OnEvent(SCHEDULER_DOMAIN_EVENT_COLLAB_PRESENCE)
+  async onCollabPresence(payload: DomainPayload): Promise<void> {
+    await this.publish({
+      type: 'scheduler.collab.presence',
+      tenantId: payload.tenantId,
+      scenarioId: this.scenarioId(payload),
+      changedAt: new Date().toISOString(),
+      actorId: payload.actorId ?? payload.actorUserId ?? null,
+      actorHomeTenantId: payload.actorHomeTenantId ?? null,
+      action: payload.action,
+      users: payload.users,
+    });
+  }
+
+  @OnEvent(SCHEDULER_DOMAIN_EVENT_COLLAB_LOCK)
+  async onCollabLock(payload: DomainPayload): Promise<void> {
+    await this.publish({
+      type: 'scheduler.collab.lock',
+      tenantId: payload.tenantId,
+      scenarioId: this.scenarioId(payload),
+      plannedTaskId: payload.plannedTaskId ?? null,
+      holderUserId: payload.holderUserId ?? null,
+      holderHomeTenantId: payload.holderHomeTenantId ?? null,
+      expiresAt: payload.expiresAt ?? null,
+      action: payload.action,
+      changedAt: new Date().toISOString(),
+      actorId: payload.actorId ?? payload.actorUserId ?? null,
+      actorHomeTenantId: payload.actorHomeTenantId ?? null,
+    });
+  }
+
+  @OnEvent(SCHEDULER_DOMAIN_EVENT_COLLAB_COMMENT)
+  async onCollabComment(payload: DomainPayload): Promise<void> {
+    await this.publish({
+      type: 'scheduler.collab.comment',
+      tenantId: payload.tenantId,
+      scenarioId: this.scenarioId(payload),
+      plannedTaskId: payload.plannedTaskId ?? null,
+      commentId: payload.commentId ?? null,
+      action: payload.action,
+      changedAt: new Date().toISOString(),
+      actorId: payload.actorId ?? payload.actorUserId ?? null,
+      actorHomeTenantId: payload.actorHomeTenantId ?? null,
     });
   }
 

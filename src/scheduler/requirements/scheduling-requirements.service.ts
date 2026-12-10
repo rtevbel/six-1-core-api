@@ -18,6 +18,7 @@ import {
   SchedulingRequirementScopeType,
 } from '../constants';
 import { ScenarioAuditService } from '../scenarios/scenario-audit.service';
+import { PlannerCollaboratorAccessService } from '../planning/planner-collaborator-access.service';
 import {
   buildRuntimeV2ListPagination,
   type RuntimeV2ListPagination,
@@ -66,6 +67,7 @@ export class SchedulingRequirementsService {
     @InjectRepository(TaskEntity)
     private readonly taskRepo: Repository<TaskEntity>,
     private readonly audit: ScenarioAuditService,
+    private readonly collaboratorAccess: PlannerCollaboratorAccessService,
   ) {}
 
   async create(
@@ -177,6 +179,12 @@ export class SchedulingRequirementsService {
     schedulingRequirementId: number,
     tenantId: number,
   ): Promise<SchedulingRequirementEntity & { members: SchedulingRequirementMemberEntity[] }> {
+    await this.collaboratorAccess.assertRequirementAccess(
+      userId,
+      tenantId,
+      schedulingRequirementId,
+      { need: 'read' },
+    );
     const row = await this.findOneOrFail(schedulingRequirementId, tenantId);
     const members = await this.memberRepo.find({
       where: { schedulingRequirementId },

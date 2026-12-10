@@ -3,8 +3,20 @@ import { PlannerReadService } from './planner-read.service';
 import { ConstraintConflictCode } from '../constraints/constraint.codes';
 
 describe('PlannerReadService', () => {
-  const tenantUsers = {
-    assertTenantAccess: jest.fn().mockResolvedValue({ tenantId: 20 }),
+  const collaboratorAccess = {
+    assertAccess: jest.fn().mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+      scenarioId: 12,
+    }),
+    assertRequirementAccess: jest.fn().mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+      scenarioId: 0,
+    }),
+    listGrantedTaskIdsOrNull: jest.fn().mockResolvedValue(null),
   };
 
   const requirement = {
@@ -31,14 +43,14 @@ describe('PlannerReadService', () => {
       resolveScopedTaskIds: jest.fn().mockResolvedValue([501, 502]),
     };
     const scenarios = {
-      findOne: jest.fn().mockResolvedValue({
+      findOneOrFail: jest.fn().mockResolvedValue({
         scheduleScenarioId: 12,
         revision: 3,
         status: 'draft',
       }),
     };
     const planning = {
-      findPlannedTasks: jest.fn().mockResolvedValue(
+      findPlannedTasksAuthorized: jest.fn().mockResolvedValue(
         overrides.plannedTasks ?? [
           {
             taskId: 501,
@@ -118,7 +130,7 @@ describe('PlannerReadService', () => {
       scenarios as any,
       planning as any,
       constraints as any,
-      tenantUsers as any,
+      collaboratorAccess as any,
       events as any,
       taskRepo as any,
       projectRepo as any,
@@ -135,12 +147,25 @@ describe('PlannerReadService', () => {
       taskRepo,
       projectRepo,
       depRepo,
+      collaboratorAccess,
     };
   }
 
   beforeEach(() => {
     jest.clearAllMocks();
-    tenantUsers.assertTenantAccess.mockResolvedValue({ tenantId: 20 });
+    collaboratorAccess.assertAccess.mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+      scenarioId: 12,
+    });
+    collaboratorAccess.assertRequirementAccess.mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+      scenarioId: 0,
+    });
+    collaboratorAccess.listGrantedTaskIdsOrNull.mockResolvedValue(null);
   });
 
   it('returns dual-lane board DTO without entities', async () => {
@@ -300,11 +325,12 @@ describe('PlannerReadService', () => {
     expect(kpis.toScheduleCount).toBe(0);
   });
 
-  it('rejects tenant access mismatch with 403 path', async () => {
-    tenantUsers.assertTenantAccess.mockRejectedValue(
+  it('rejects collaborator access mismatch with 403 path', async () => {
+    collaboratorAccess.assertAccess.mockRejectedValue(
       new RpcException({
         statusCode: 403,
-        message: 'Tenant scope mismatch',
+        message: 'Not an authorized Planner collaborator for this scenario',
+        errorCode: 'collaborator_forbidden',
       }),
     );
     const { service } = buildService();
@@ -315,6 +341,28 @@ describe('PlannerReadService', () => {
         schedulingRequirementId: 5,
       }),
     ).rejects.toBeInstanceOf(RpcException);
+  });
+
+  it('allows partner read-through and filters pick-scoped tasks', async () => {
+    collaboratorAccess.assertAccess.mockResolvedValue({
+      collaboratorKind: 'partner',
+      homeTenantId: 21,
+      hostTenantId: 20,
+      scenarioId: 12,
+    });
+    collaboratorAccess.listGrantedTaskIdsOrNull.mockResolvedValue([501]);
+    const { service } = buildService();
+
+    const board = await service.getBoard(50, {
+      tenantId: 20,
+      schedulingRequirementId: 5,
+      scheduleScenarioId: 12,
+    });
+
+    expect(board.bars.every((b) => b.taskId === 501)).toBe(true);
+    expect(
+      board.projects[0]?.children.every((c) => c.taskId === 501),
+    ).toBe(true);
   });
 
   it('queue lists unplanned / unassigned / no_date with pagination', async () => {

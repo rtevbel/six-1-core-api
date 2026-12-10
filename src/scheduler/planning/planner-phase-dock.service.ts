@@ -44,6 +44,7 @@ import {
   findDockTemplate,
   normalizePlanningPhase,
 } from './planner-dock-templates';
+import { PlannerCollaboratorAccessService } from './planner-collaborator-access.service';
 
 const PROCESS_RUNS_CAP = 100;
 
@@ -54,6 +55,7 @@ export class PlannerPhaseDockService {
     private readonly requirements: SchedulingRequirementsService,
     private readonly audit: ScenarioAuditService,
     private readonly events: EventEmitter2,
+    private readonly collaboratorAccess: PlannerCollaboratorAccessService,
     @InjectRepository(ScheduleScenarioEntity)
     private readonly scenarioRepo: Repository<ScheduleScenarioEntity>,
     @InjectRepository(ScenarioPlannedTaskEntity)
@@ -68,7 +70,12 @@ export class PlannerPhaseDockService {
     userId: number,
     dto: PlannerPhaseDockQueryDto,
   ): Promise<PlannerPhaseDockView> {
-    await this.tenantUsers.assertTenantAccess(userId, dto.tenantId);
+    await this.collaboratorAccess.assertAccess(
+      userId,
+      dto.tenantId,
+      dto.scheduleScenarioId,
+      { need: 'read' },
+    );
     const scenario = await this.loadScenario(
       dto.scheduleScenarioId,
       dto.tenantId,
@@ -254,7 +261,12 @@ export class PlannerPhaseDockService {
     userId: number,
     dto: PlannerProcessRunsListDto,
   ): Promise<PlannerProcessRunsListView> {
-    await this.tenantUsers.assertTenantAccess(userId, dto.tenantId);
+    await this.collaboratorAccess.assertAccess(
+      userId,
+      dto.tenantId,
+      dto.scheduleScenarioId,
+      { need: 'read' },
+    );
     const scenario = await this.loadScenario(
       dto.scheduleScenarioId,
       dto.tenantId,

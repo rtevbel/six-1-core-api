@@ -8,6 +8,19 @@ describe('ScheduleScenariosService Epic C lifecycle', () => {
     assertTenantAccess: jest.fn().mockResolvedValue({ tenantId: 20 }),
   };
 
+  const collaboratorAccess = {
+    assertAccess: jest.fn().mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+    }),
+    assertRequirementAccess: jest.fn().mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+    }),
+  };
+
   function buildService(overrides: Record<string, unknown> = {}) {
     const scenarioRepo = {
       findOne: jest.fn(),
@@ -97,6 +110,7 @@ describe('ScheduleScenariosService Epic C lifecycle', () => {
       plannerManage as any,
       audit as any,
       tenantUsers as any,
+      collaboratorAccess as any,
       dataSource as any,
       events as any,
     );
@@ -113,6 +127,7 @@ describe('ScheduleScenariosService Epic C lifecycle', () => {
       planning,
       audit,
       dataSource,
+      collaboratorAccess,
       ...overrides,
     };
   }
@@ -120,6 +135,16 @@ describe('ScheduleScenariosService Epic C lifecycle', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     tenantUsers.assertTenantAccess.mockResolvedValue({ tenantId: 20 });
+    collaboratorAccess.assertAccess.mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+    });
+    collaboratorAccess.assertRequirementAccess.mockResolvedValue({
+      collaboratorKind: 'host',
+      homeTenantId: 20,
+      hostTenantId: 20,
+    });
   });
 
   it('rejects setting definitive via setStatus', async () => {

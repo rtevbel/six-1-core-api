@@ -13,12 +13,28 @@ import {
   MICROSERVICE_PLANNER_CONFLICTS_PATTERN,
   MICROSERVICE_PLANNER_KPIS_PATTERN,
   MICROSERVICE_PLANNER_QUEUE_PATTERN,
+  MICROSERVICE_PLANNER_SHARED_WITH_ME_PATTERN,
 } from '../constants';
+import { PlannerSharedWithMeService } from './planner-shared-with-me.service';
+import { PlannerSharedWithMeQueryDto } from '../dto/planner-shared-with-me.dto';
 
 @Controller('planner-read')
 @UseFilters(AppRpcExceptionsFilter)
 export class PlannerReadController {
-  constructor(private readonly plannerRead: PlannerReadService) {}
+  constructor(
+    private readonly plannerRead: PlannerReadService,
+    private readonly sharedWithMeService: PlannerSharedWithMeService,
+  ) {}
+
+  @MessagePattern(MICROSERVICE_PLANNER_SHARED_WITH_ME_PATTERN)
+  @RequirePermissions('scheduler.read')
+  @UsePipes(AppRpcValidationPipe)
+  async sharedWithMe(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerSharedWithMeQueryDto,
+  ) {
+    return this.sharedWithMeService.listSharedWithMe(userId, dto);
+  }
 
   @MessagePattern(MICROSERVICE_PLANNER_BOARD_PATTERN)
   @RequirePermissions('scheduler.read')
