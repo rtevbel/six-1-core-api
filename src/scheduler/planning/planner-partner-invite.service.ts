@@ -4,8 +4,11 @@ import { RpcException } from '@nestjs/microservices';
 import { DataSource, In, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { TenantUsersService } from '../../tenants/tenant_users/tenant_users.service';
+import { TenantEntity } from '../../tenants/entities/tenant.entity';
 import { ProjectEntity } from '../../projects/entities/project.entity';
 import { ResourceEntity } from '../entities/resource.entity';
+import { PlannerGuestEntity } from '../entities/planner_guest.entity';
+import { ScheduleScenarioManageRecordEntity } from '../entities/schedule_scenario_manage_record.entity';
 import { SharedProjectEntity } from '../../sharing/entities/shared_project.entity';
 import { SharedResourceEntity } from '../../sharing/entities/shared_resource.entity';
 import { SharingInvitationEntity } from '../../sharing/entities/sharing_invitation.entity';
@@ -13,12 +16,35 @@ import {
   PLANNER_ASSET_SHARE_PROCESS_KEY,
   PLANNER_PARTNER_COLLABORATE_PROCESS_KEY,
 } from '../seed/planner-partner-asset-process-pack.seed';
+import { GLOBAL_SYSTEM_TENANT_ID } from '../../tenants/system-tenant.bootstrap';
 
 export type PartnerShareMode = 'share_all_project' | 'pick';
+
+/** Display badge only — not a Kind form control. */
+export type PlannerPartnerSearchBadge = 'guest' | 'company';
+
+export interface PlannerPartnerSearchItem {
+  badge: PlannerPartnerSearchBadge;
+  name: string;
+  /** Live guest SoR id when badge=guest and committed. */
+  plannerGuestId: number | null;
+  /** Manage draft record key when badge=guest from scenario drafts. */
+  recordKey: string | null;
+  /** Onboarded SIX-1 company tenant id when badge=company. */
+  partnerTenantId: number | null;
+  tenantIdentifier: string | null;
+  contactEmail: string | null;
+  discipline: string | null;
+  /** draft | sor | directory */
+  source: 'draft' | 'sor' | 'directory';
+  /** Company hits can start invite; guests are already partners. */
+  inviteSupported: boolean;
+}
 
 /**
  * Partner company invite / asset share — orchestrates existing shared_* tables.
  * Humans: Partner collaborate. Equipment: Asset share.
+ * Manage Partners search: guests + onboarded SIX-1 companies; badge only (no Kind).
  */
 @Injectable()
 export class PlannerPartnerInviteService {
@@ -35,6 +61,12 @@ export class PlannerPartnerInviteService {
     private readonly sharedResourceRepo: Repository<SharedResourceEntity>,
     @InjectRepository(SharingInvitationEntity)
     private readonly invitationRepo: Repository<SharingInvitationEntity>,
+    @InjectRepository(TenantEntity)
+    private readonly tenantRepo: Repository<TenantEntity>,
+    @InjectRepository(PlannerGuestEntity)
+    private readonly guestRepo: Repository<PlannerGuestEntity>,
+    @InjectRepository(ScheduleScenarioManageRecordEntity)
+    private readonly manageRepo: Repository<ScheduleScenarioManageRecordEntity>,
   ) {}
 
   catalog() {
@@ -45,12 +77,218 @@ export class PlannerPartnerInviteService {
         shareModes: ['share_all_project', 'pick'],
         humansOnly: true,
       },
+      partnerSearch: {
+        /** Manage → Partners Search records… */
+        pattern: 'v0.1_scheduler_planner_partner_search',
+        inviteProcessKey: PLANNER_PARTNER_COLLABORATE_PROCESS_KEY,
+        /** No Kind dropdown — badge Guest | Company on results only. */
+        badges: ['guest', 'company'],
+        addPartnerIsGuestOnly: true,
+      },
       assetShare: {
         processKey: PLANNER_ASSET_SHARE_PROCESS_KEY,
         objectType: 'planner_asset_share',
         nonHumanOnly: true,
       },
     };
+  }
+
+  /**
+   * Unified Partners search: guest partners (live + optional Manage drafts)
+   * and onboarded SIX-1 company tenants. Badge distinguishes rows — no Kind.
+   */
+  async searchPartners(
+    userId: number,
+    input: {
+      tenantId: number;
+      q?: string;
+      schedulingRequirementId?: number;
+      scheduleScenarioId?: number;
+      page?: number;
+      limit?: number;
+    },
+  ): Promise<{
+    tenantId: number;
+    items: PlannerPartnerSearchItem[];
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  }> {
+    try {
+      await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
+      const page = input.page ?? 1;
+      const limit = Math.min(input.limit ?? 50, 100);
+      const q = input.q?.trim();
+      const like = q ? `%${q}%` : null;
+
+      const items: PlannerPartnerSearchItem[] = [];
+      const seenGuestIds = new Set<number>();
+
+      // 1) Manage draft guest partners (scenario-scoped) when scenario provided
+      if (input.scheduleScenarioId) {
+        const draftQb = this.manageRepo
+          .createQueryBuilder('m')
+          .where('m.tenant_id = :tid', { tid: input.tenantId })
+          .andWhere('m.schedule_scenario_id = :sid', {
+            sid: input.scheduleScenarioId,
+          })
+          .andWhere('m.category = :cat', { cat: 'partner' });
+        if (like) {
+          draftQb.andWhere('m.name LIKE :q', { q: like });
+        }
+        const drafts = await draftQb
+          .orderBy('m.name', 'ASC')
+          .take(200)
+          .getMany();
+        for (const row of drafts) {
+          const attrs =
+            row.attrs && typeof row.attrs === 'object'
+              ? (row.attrs as Record<string, unknown>)
+              : {};
+          const kind = String(attrs.partnerKind ?? 'guest').toLowerCase();
+          if (kind === 'company') continue; // companies come from directory
+          if (row.linkedMasterId != null) {
+            seenGuestIds.add(Number(row.linkedMasterId));
+          }
+          items.push({
+            badge: 'guest',
+            name: row.name,
+            plannerGuestId:
+              row.linkedMasterId == null ? null : Number(row.linkedMasterId),
+            recordKey: row.recordKey,
+            partnerTenantId: null,
+            tenantIdentifier: null,
+            contactEmail:
+              typeof attrs.contactEmail === 'string'
+                ? attrs.contactEmail
+                : null,
+            discipline:
+              typeof attrs.discipline === 'string' ? attrs.discipline : null,
+            source: row.linkedMasterId != null ? 'sor' : 'draft',
+            inviteSupported: false,
+          });
+        }
+      }
+
+      // 2) Live guest SoR (not already represented via linked draft)
+      const guestQb = this.guestRepo
+        .createQueryBuilder('g')
+        .where('g.tenant_id = :tid', { tid: input.tenantId });
+      if (like) {
+        guestQb.andWhere(
+          '(g.name LIKE :q OR g.contact_email LIKE :q OR g.discipline LIKE :q)',
+          { q: like },
+        );
+      }
+      const guests = await guestQb
+        .orderBy('g.name', 'ASC')
+        .take(200)
+        .getMany();
+      for (const g of guests) {
+        if (seenGuestIds.has(Number(g.plannerGuestId))) continue;
+        items.push({
+          badge: 'guest',
+          name: g.name,
+          plannerGuestId: Number(g.plannerGuestId),
+          recordKey: null,
+          partnerTenantId: null,
+          tenantIdentifier: null,
+          contactEmail: g.contactEmail,
+          discipline: g.discipline,
+          source: 'sor',
+          inviteSupported: false,
+        });
+      }
+
+      // 3) Onboarded SIX-1 company directory (raw SQL — avoids relation metadata issues)
+      const companyRows: Array<{
+        partnerTenantId: number | string;
+        name: string;
+        tenantIdentifier: string;
+        tenantType: string;
+      }> = await this.dataSource.query(
+        `
+        SELECT
+          t.tenant_id AS partnerTenantId,
+          t.name AS name,
+          t.tenant_indentifier AS tenantIdentifier,
+          tt.name AS tenantType
+        FROM tenants t
+        INNER JOIN tenant_types tt ON tt.tenant_type_id = t.tenant_type_id
+        WHERE t.tenant_id <> ?
+          AND t.tenant_id <> ?
+          AND LOWER(tt.name) = 'company'
+          AND (? IS NULL OR t.name LIKE ? OR t.tenant_indentifier LIKE ?)
+        ORDER BY t.name ASC, t.tenant_id ASC
+        LIMIT 200
+        `,
+        [
+          input.tenantId,
+          GLOBAL_SYSTEM_TENANT_ID,
+          like,
+          like,
+          like,
+        ],
+      );
+      for (const row of companyRows) {
+        items.push({
+          badge: 'company',
+          name: row.name,
+          plannerGuestId: null,
+          recordKey: null,
+          partnerTenantId: Number(row.partnerTenantId),
+          tenantIdentifier: row.tenantIdentifier,
+          contactEmail: null,
+          discipline: null,
+          source: 'directory',
+          inviteSupported: true,
+        });
+      }
+
+      items.sort((a, b) => {
+        const byName = a.name.localeCompare(b.name);
+        if (byName !== 0) return byName;
+        return a.badge.localeCompare(b.badge);
+      });
+
+      const total = items.length;
+      const start = (page - 1) * limit;
+      const pageItems = items.slice(start, start + limit);
+
+      return {
+        tenantId: input.tenantId,
+        items: pageItems,
+        page,
+        limit,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      };
+    } catch (err) {
+      if (err instanceof RpcException) throw err;
+      const message =
+        err instanceof Error ? err.message : 'Partner search failed';
+      throw new RpcException({
+        statusCode: 500,
+        message,
+        errorCode: 'partner_search_failed',
+      });
+    }
+  }
+
+  /** @deprecated Prefer searchPartners */
+  searchCompanies(
+    userId: number,
+    input: {
+      tenantId: number;
+      q?: string;
+      page?: number;
+      limit?: number;
+      schedulingRequirementId?: number;
+      scheduleScenarioId?: number;
+    },
+  ) {
+    return this.searchPartners(userId, input);
   }
 
   /**
@@ -83,6 +321,8 @@ export class PlannerPartnerInviteService {
         errorCode: 'partner_same_tenant',
       });
     }
+
+    await this.assertOnboardedCompanyTenant(input.partnerTenantId);
 
     const project = await this.projectRepo.findOne({
       where: { projectId: input.projectId, tenantId: input.tenantId },
@@ -219,6 +459,41 @@ export class PlannerPartnerInviteService {
   }
 
   /**
+   * Ensure partnerTenantId is an onboarded company tenant (not system / missing).
+   */
+  async assertOnboardedCompanyTenant(partnerTenantId: number): Promise<void> {
+    if (
+      !Number.isFinite(partnerTenantId) ||
+      partnerTenantId <= 0 ||
+      partnerTenantId === GLOBAL_SYSTEM_TENANT_ID
+    ) {
+      throw new RpcException({
+        statusCode: 400,
+        message: 'Invalid partner company tenant',
+        errorCode: 'partner_company_invalid',
+      });
+    }
+    const rows: Array<{ tenant_id: number }> = await this.dataSource.query(
+      `
+      SELECT t.tenant_id
+      FROM tenants t
+      INNER JOIN tenant_types tt ON tt.tenant_type_id = t.tenant_type_id
+      WHERE t.tenant_id = ?
+        AND LOWER(tt.name) = 'company'
+      LIMIT 1
+      `,
+      [partnerTenantId],
+    );
+    if (!rows.length) {
+      throw new RpcException({
+        statusCode: 404,
+        message: 'Partner company tenant not found',
+        errorCode: 'partner_company_not_found',
+      });
+    }
+  }
+
+  /**
    * Share equipment (non-human) with another tenant.
    */
   async shareAssets(
@@ -233,6 +508,7 @@ export class PlannerPartnerInviteService {
     },
   ): Promise<{ sharedResourceIds: number[]; invitationId: number }> {
     await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
+    await this.assertOnboardedCompanyTenant(input.partnerTenantId);
     const ids = [...new Set((input.resourceIds ?? []).map(Number))].filter(
       (n) => Number.isFinite(n) && n > 0,
     );

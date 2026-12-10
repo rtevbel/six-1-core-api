@@ -266,6 +266,48 @@ export class PlannerManageRemoveDto {
   expectedRevision?: number;
 }
 
+/**
+ * Unified Manage → Partners search: guest partners + onboarded SIX-1 companies.
+ * FE shows badge only (Guest / Company) — no Kind dropdown.
+ */
+export class PlannerPartnerSearchDto {
+  @IsInt()
+  @Type(() => Number)
+  tenantId!: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  q?: string | null;
+
+  /** When set with scheduleScenarioId, also match Manage draft guest partners. */
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  schedulingRequirementId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  scheduleScenarioId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+/** @deprecated Prefer PlannerPartnerSearchDto */
+export class PlannerPartnerCompanySearchDto extends PlannerPartnerSearchDto {}
+
 export class PlannerPartnerCompanyInviteDto {
   @IsInt()
   @Type(() => Number)

@@ -122,6 +122,15 @@ export const MICROSERVICE_PLANNER_GUEST_GRANT_LIST_PATTERN =
   'v0.1_scheduler_planner_guest_grant_list';
 export const MICROSERVICE_PLANNER_COLLAB_CATALOG_PATTERN =
   'v0.1_scheduler_planner_collab_catalog';
+/**
+ * Manage Partners — unified search: guest partners + onboarded SIX-1 companies.
+ * Results use badge (guest|company); no Kind dropdown.
+ */
+export const MICROSERVICE_PLANNER_PARTNER_SEARCH_PATTERN =
+  'v0.1_scheduler_planner_partner_search';
+/** @deprecated Use PARTNER_SEARCH — kept alias during GW cutover */
+export const MICROSERVICE_PLANNER_PARTNER_COMPANY_SEARCH_PATTERN =
+  MICROSERVICE_PLANNER_PARTNER_SEARCH_PATTERN;
 export const MICROSERVICE_PLANNER_PARTNER_COMPANY_INVITE_PATTERN =
   'v0.1_scheduler_planner_partner_company_invite';
 export const MICROSERVICE_PLANNER_ASSET_SHARE_PATTERN =

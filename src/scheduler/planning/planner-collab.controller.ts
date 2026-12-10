@@ -11,6 +11,7 @@ import {
   PlannerGuestPortalTaskUpdateDto,
   PlannerGuestPortalTokenDto,
   PlannerPartnerCompanyInviteDto,
+  PlannerPartnerSearchDto,
 } from '../dto/planner-manage.dto';
 import {
   MICROSERVICE_PLANNER_ASSET_SHARE_PATTERN,
@@ -20,6 +21,7 @@ import {
   MICROSERVICE_PLANNER_GUEST_PORTAL_SESSION_PATTERN,
   MICROSERVICE_PLANNER_GUEST_PORTAL_TASK_UPDATE_PATTERN,
   MICROSERVICE_PLANNER_PARTNER_COMPANY_INVITE_PATTERN,
+  MICROSERVICE_PLANNER_PARTNER_SEARCH_PATTERN,
 } from '../constants';
 
 @Controller('planner-collab')
@@ -34,6 +36,23 @@ export class PlannerCollabController {
   @RequirePermissions('scheduler.read')
   collabCatalog() {
     return this.partnerInvite.catalog();
+  }
+
+  @MessagePattern(MICROSERVICE_PLANNER_PARTNER_SEARCH_PATTERN)
+  @RequirePermissions('scheduler.read')
+  @UsePipes(AppRpcValidationPipe)
+  async partnerSearch(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerPartnerSearchDto,
+  ) {
+    return this.partnerInvite.searchPartners(userId, {
+      tenantId: dto.tenantId,
+      q: dto.q ?? undefined,
+      schedulingRequirementId: dto.schedulingRequirementId,
+      scheduleScenarioId: dto.scheduleScenarioId,
+      page: dto.page,
+      limit: dto.limit,
+    });
   }
 
   @MessagePattern(MICROSERVICE_PLANNER_PARTNER_COMPANY_INVITE_PATTERN)

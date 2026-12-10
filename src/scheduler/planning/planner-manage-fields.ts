@@ -77,8 +77,10 @@ export const PLANNER_MANAGE_CATEGORY_FIELDS: Record<
   ],
   partner: [
     CORE.name,
+    // Manage Add = guests only. Company partners come from Partners search → invite
+    // (`partner_company_search` + company-invite / collaborate DP), not Kind dropdown.
     field('partnerKind', 'Partner kind', 'enum', {
-      required: true,
+      required: false,
       enumValues: ['company', 'guest'],
     }),
     field('partnerTenantId', 'Partner tenant id', 'integer'),
