@@ -41,6 +41,7 @@ import { TenantUserOffDaysEntity } from '../tenants/tenant_users/tenant_user_off
 import { TenantTeamMemberEntity } from '../tenants/tenant_teams/tenant_team_members/entities/tenant_team_member.entity';
 import { TenantTeamEntity } from '../tenants/tenant_teams/entities/tenant_team.entity';
 import { TenantUsersEntity } from '../tenants/tenant_users/entities/tenant_user.entity';
+import { TenantEntity } from '../tenants/entities/tenant.entity';
 
 import { SchedulerService } from './services/scheduler.service';
 import { ScheduledTasksService } from './services/scheduled_tasks.service';
@@ -145,6 +146,7 @@ import {
       TenantTeamMemberEntity,
       TenantTeamEntity,
       TenantUsersEntity,
+      TenantEntity,
     ]),
     BullModule.forRootAsync({
       imports: [ConfigModule],

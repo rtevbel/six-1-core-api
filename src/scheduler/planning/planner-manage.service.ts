@@ -703,13 +703,19 @@ export class PlannerManageService {
         const status = this.asString(src.status, 32)?.toLowerCase() ?? 'ready';
         const kindRaw =
           this.asString(src.partnerKind, 32)?.toLowerCase() ?? 'guest';
-        const partnerKind = kindRaw === 'company' ? 'company' : 'guest';
+        const partnerTenantId =
+          src.partnerTenantId == null
+            ? null
+            : this.asInt(src.partnerTenantId);
+        // Add partner = guests only unless an onboarded company id is supplied
+        // (from Partners company search → link). Bare company Kind is coerced to guest.
+        const partnerKind =
+          kindRaw === 'company' && partnerTenantId != null
+            ? 'company'
+            : 'guest';
         base = {
           partnerKind,
-          partnerTenantId:
-            src.partnerTenantId == null
-              ? null
-              : this.asInt(src.partnerTenantId),
+          partnerTenantId: partnerKind === 'company' ? partnerTenantId : null,
           discipline: this.asString(src.discipline, 128),
           crews: this.asNumber(src.crews, 0, 10000) ?? 0,
           status: PARTNER_STATUSES.has(status) ? status : 'ready',
