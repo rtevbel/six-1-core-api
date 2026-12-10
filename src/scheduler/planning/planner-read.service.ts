@@ -9,7 +9,6 @@ import { ConstraintCapacityEngine } from '../constraints/constraint-capacity.eng
 import { ConstraintConflictCode } from '../constraints/constraint.codes';
 import { ConstraintConflict } from '../constraints/constraint.types';
 import { SCHEDULER_DOMAIN_EVENT_CONFLICTS_CHANGED } from '../constants';
-import { TenantUsersService } from '../../tenants/tenant_users/tenant_users.service';
 import { TaskEntity } from '../../projects/tasks/entities/task.entity';
 import { ProjectEntity } from '../../projects/entities/project.entity';
 import { TaskDependencyEntity } from '../entities/task_dependency.entity';
@@ -37,6 +36,7 @@ import { ScenarioPlanningKind } from '../constants';
 import { toIso } from '../scenarios/scenario-lifecycle.mapper';
 import { sheetExtrasFromEntity } from './planner-sheet-extras.util';
 import { normalizePlanningPhase, normalizeReadyPct } from './planner-dock-templates';
+import { PlannerCollaboratorAccessService } from './planner-collaborator-access.service';
 
 type ResolvedRange = {
   rangeStart: Date;
@@ -55,7 +55,7 @@ export class PlannerReadService {
     private readonly scenarios: ScheduleScenariosService,
     private readonly planning: ScenarioPlanningService,
     private readonly constraints: ConstraintCapacityEngine,
-    private readonly tenantUsers: TenantUsersService,
+    private readonly collaboratorAccess: PlannerCollaboratorAccessService,
     private readonly events: EventEmitter2,
     @InjectRepository(TaskEntity)
     private readonly taskRepo: Repository<TaskEntity>,
@@ -98,9 +98,9 @@ export class PlannerReadService {
     );
     const issuesByTask = this.groupIssueCodesByTask(conflicts);
 
-    const scopedTasks = await this.loadScopedTasks(
-      ctx.requirement,
-      input.projectId ?? null,
+    const scopedTasks = this.applyGrantedTaskFilter(
+      await this.loadScopedTasks(ctx.requirement, input.projectId ?? null),
+      ctx.grantedTaskIds,
     );
     const taskById = new Map(scopedTasks.map((t) => [t.taskId, t]));
     const plannedByTaskId = new Map(
@@ -165,9 +165,13 @@ export class PlannerReadService {
       return this.emptyKpis(input, ctx.range);
     }
 
-    const scopedTaskIds = await this.requirements.resolveScopedTaskIds(
+    let scopedTaskIds = await this.requirements.resolveScopedTaskIds(
       ctx.requirement,
     );
+    if (ctx.grantedTaskIds != null) {
+      const allowed = new Set(ctx.grantedTaskIds);
+      scopedTaskIds = scopedTaskIds.filter((id) => allowed.has(Number(id)));
+    }
     const plannedByTaskId = new Map(
       ctx.plannedTasks.map((p) => [p.taskId, p]),
     );
@@ -191,7 +195,10 @@ export class PlannerReadService {
     let shiftedCount = 0;
     const scopedTasksForKpis =
       input.projectId != null
-        ? await this.loadScopedTasks(ctx.requirement, input.projectId)
+        ? this.applyGrantedTaskFilter(
+            await this.loadScopedTasks(ctx.requirement, input.projectId),
+            ctx.grantedTaskIds,
+          )
         : null;
     const taskIdsForCounts = scopedTasksForKpis
       ? scopedTasksForKpis.map((t) => t.taskId)
@@ -347,9 +354,9 @@ export class PlannerReadService {
       };
     }
 
-    const scopedTasks = await this.loadScopedTasks(
-      ctx.requirement,
-      input.projectId ?? null,
+    const scopedTasks = this.applyGrantedTaskFilter(
+      await this.loadScopedTasks(ctx.requirement, input.projectId ?? null),
+      ctx.grantedTaskIds,
     );
     const plannedByTaskId = new Map(
       ctx.plannedTasks.map((p) => [p.taskId, p]),
@@ -439,9 +446,10 @@ export class PlannerReadService {
     scenarioId: number | null;
     revision: number | null;
     plannedTasks: ScenarioPlannedTaskEntity[];
+    /** Partner pick-scope: only these task ids. Null = no task-level filter. */
+    grantedTaskIds: number[] | null;
     range: ResolvedRange;
   }> {
-    await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
     const requirement = await this.requirements.findOneOrFail(
       input.schedulingRequirementId,
       input.tenantId,
@@ -453,23 +461,70 @@ export class PlannerReadService {
       requirement.definitiveScenarioId ??
       null;
 
+    let collabCtx;
+    if (scenarioId) {
+      collabCtx = await this.collaboratorAccess.assertAccess(
+        userId,
+        input.tenantId,
+        scenarioId,
+        { need: 'read' },
+      );
+    } else {
+      collabCtx = await this.collaboratorAccess.assertRequirementAccess(
+        userId,
+        input.tenantId,
+        input.schedulingRequirementId,
+        { need: 'read' },
+      );
+    }
+
+    let grantedTaskIds: number[] | null = null;
+    if (collabCtx.collaboratorKind === 'partner') {
+      grantedTaskIds = await this.collaboratorAccess.listGrantedTaskIdsOrNull(
+        collabCtx.hostTenantId,
+        collabCtx.homeTenantId,
+      );
+    }
+
     let revision: number | null = null;
     let plannedTasks: ScenarioPlannedTaskEntity[] = [];
     if (scenarioId) {
-      const scenario = await this.scenarios.findOne(
-        userId,
+      const scenarioEntity = await this.scenarios.findOneOrFail(
         scenarioId,
         input.tenantId,
       );
-      revision = scenario.revision;
-      plannedTasks = await this.planning.findPlannedTasks(userId, {
-        tenantId: input.tenantId,
-        scheduleScenarioId: scenarioId,
-      });
+      revision = scenarioEntity.revision;
+      plannedTasks = await this.planning.findPlannedTasksAuthorized(
+        scenarioId,
+        input.tenantId,
+      );
+
+      if (grantedTaskIds != null) {
+        const allowed = new Set(grantedTaskIds);
+        plannedTasks = plannedTasks.filter((pt) =>
+          allowed.has(Number(pt.taskId)),
+        );
+      }
     }
 
     const range = this.resolveRange(input, requirement);
-    return { requirement, scenarioId, revision, plannedTasks, range };
+    return {
+      requirement,
+      scenarioId,
+      revision,
+      plannedTasks,
+      grantedTaskIds,
+      range,
+    };
+  }
+
+  private applyGrantedTaskFilter<T extends { taskId: number }>(
+    items: T[],
+    grantedTaskIds: number[] | null,
+  ): T[] {
+    if (grantedTaskIds == null) return items;
+    const allowed = new Set(grantedTaskIds);
+    return items.filter((item) => allowed.has(Number(item.taskId)));
   }
 
   private resolveRange(

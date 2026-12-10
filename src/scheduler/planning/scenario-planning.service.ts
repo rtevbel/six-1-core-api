@@ -32,6 +32,7 @@ import {
   sheetExtrasFromEntity,
 } from './planner-sheet-extras.util';
 import { resolveTenantUserActorId } from '../../common/utils/resolve-tenant-user-actor.util';
+import { PlannerItemLockService } from './planner-item-lock.service';
 
 @Injectable()
 export class ScenarioPlanningService {
@@ -54,6 +55,7 @@ export class ScenarioPlanningService {
     private readonly tenantUsers: TenantUsersService,
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
+    private readonly itemLocks: PlannerItemLockService,
   ) {}
 
   /**
@@ -112,6 +114,7 @@ export class ScenarioPlanningService {
       input.tenantId,
     );
     assertRequirementOpen(requirement.status);
+    // New task — no existing item lease to gate.
 
     const taskName = input.taskName.trim();
     if (!taskName) {
@@ -263,6 +266,12 @@ export class ScenarioPlanningService {
       input.tenantId,
     );
     assertExpectedRevision(scenario, input.expectedRevision);
+    await this.itemLocks.assertWritable(
+      userId,
+      input.tenantId,
+      input.scheduleScenarioId,
+      input.taskId,
+    );
     const requirement = await this.requirements.findOneOrFail(
       scenario.schedulingRequirementId,
       input.tenantId,
@@ -461,6 +470,12 @@ export class ScenarioPlanningService {
       input.tenantId,
     );
     assertExpectedRevision(scenario, input.expectedRevision);
+    await this.itemLocks.assertWritable(
+      userId,
+      input.tenantId,
+      input.scheduleScenarioId,
+      input.taskId,
+    );
     const requirement = await this.requirements.findOneOrFail(
       scenario.schedulingRequirementId,
       input.tenantId,
@@ -507,9 +522,22 @@ export class ScenarioPlanningService {
     input: { tenantId: number; scheduleScenarioId: number },
   ): Promise<ScenarioPlannedTaskEntity[]> {
     await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
-    await this.loadScenario(input.scheduleScenarioId, input.tenantId);
+    return this.findPlannedTasksAuthorized(
+      input.scheduleScenarioId,
+      input.tenantId,
+    );
+  }
+
+  /**
+   * Load planned overlays after caller has already authorized (host or partner).
+   */
+  async findPlannedTasksAuthorized(
+    scheduleScenarioId: number,
+    tenantId: number,
+  ): Promise<ScenarioPlannedTaskEntity[]> {
+    await this.loadScenario(scheduleScenarioId, tenantId);
     return this.plannedTaskRepo.find({
-      where: { scheduleScenarioId: input.scheduleScenarioId },
+      where: { scheduleScenarioId },
       relations: ['shifts', 'assignments'],
       order: { plannedStartUtc: 'ASC' },
     });

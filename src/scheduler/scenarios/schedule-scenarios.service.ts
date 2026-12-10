@@ -31,6 +31,7 @@ import {
   type RuntimeV2ListPagination,
 } from '../../common/runtime-v2-list-pagination';
 import { TenantUsersService } from '../../tenants/tenant_users/tenant_users.service';
+import { PlannerCollaboratorAccessService } from '../planning/planner-collaborator-access.service';
 import {
   ListScheduleScenarioVersionsResult,
   RestoreScheduleScenarioVersionResult,
@@ -81,6 +82,7 @@ export class ScheduleScenariosService {
     private readonly plannerManage: PlannerManageService,
     private readonly audit: ScenarioAuditService,
     private readonly tenantUsers: TenantUsersService,
+    private readonly collaboratorAccess: PlannerCollaboratorAccessService,
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
   ) {}
@@ -399,7 +401,12 @@ export class ScheduleScenariosService {
     scheduleScenarioId: number,
     tenantId: number,
   ): Promise<ScheduleScenarioView> {
-    await this.tenantUsers.assertTenantAccess(userId, tenantId);
+    await this.collaboratorAccess.assertAccess(
+      userId,
+      tenantId,
+      scheduleScenarioId,
+      { need: 'read' },
+    );
     const scenario = await this.findOneOrFail(scheduleScenarioId, tenantId);
     const requirement = await this.reqRepo.findOne({
       where: {
@@ -425,7 +432,12 @@ export class ScheduleScenariosService {
     items: ScheduleScenarioView[];
     pagination: RuntimeV2ListPagination;
   }> {
-    await this.tenantUsers.assertTenantAccess(userId, filters.tenantId);
+    await this.collaboratorAccess.assertRequirementAccess(
+      userId,
+      filters.tenantId,
+      filters.schedulingRequirementId,
+      { need: 'read' },
+    );
     await this.requirements.findOneOrFail(
       filters.schedulingRequirementId,
       filters.tenantId,
@@ -720,7 +732,12 @@ export class ScheduleScenariosService {
     userId: number,
     input: { tenantId: number; scheduleScenarioId: number },
   ): Promise<ScenarioUiPrefsView> {
-    await this.tenantUsers.assertTenantAccess(userId, input.tenantId);
+    await this.collaboratorAccess.assertAccess(
+      userId,
+      input.tenantId,
+      input.scheduleScenarioId,
+      { need: 'read' },
+    );
     const scenario = await this.findOneOrFail(
       input.scheduleScenarioId,
       input.tenantId,

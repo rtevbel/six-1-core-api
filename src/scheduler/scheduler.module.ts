@@ -25,6 +25,8 @@ import { ScheduleConstraintEventEntity } from './entities/schedule_constraint_ev
 import { ScheduleScenarioManageRecordEntity } from './entities/schedule_scenario_manage_record.entity';
 import { PlannerGuestEntity } from './entities/planner_guest.entity';
 import { PlannerGuestGrantEntity } from './entities/planner_guest_grant.entity';
+import { PlannerItemLockEntity } from './entities/planner_item_lock.entity';
+import { PlannerItemCommentEntity } from './entities/planner_item_comment.entity';
 import { SharedResourceEntity } from '../sharing/entities/shared_resource.entity';
 import { SharedProjectEntity } from '../sharing/entities/shared_project.entity';
 import { SharingInvitationEntity } from '../sharing/entities/sharing_invitation.entity';
@@ -89,12 +91,20 @@ import { PlannerPeopleController } from './planning/planner-people.controller';
 import { PlannerPartnerInviteService } from './planning/planner-partner-invite.service';
 import { PlannerGuestPortalService } from './planning/planner-guest-portal.service';
 import { PlannerCollabController } from './planning/planner-collab.controller';
+import { PlannerHumanCollabController } from './planning/planner-human-collab.controller';
+import { PlannerCollaboratorAccessService } from './planning/planner-collaborator-access.service';
+import { PlannerSharedWithMeService } from './planning/planner-shared-with-me.service';
+import { PlannerCollabPresenceService } from './planning/planner-collab-presence.service';
+import { PlannerItemLockService } from './planning/planner-item-lock.service';
+import { PlannerItemCommentService } from './planning/planner-item-comment.service';
 import { PlannerPhaseDockService } from './planning/planner-phase-dock.service';
 import { PlannerPhaseDockController } from './planning/planner-phase-dock.controller';
 import { PlannerProfileService } from './planning/planner-profile.service';
 import { PlannerProfileController } from './planning/planner-profile.controller';
 import { PlannerEventsRedisBridge } from './events/planner-events-redis.bridge';
 import { TenantUsersModule } from '../tenants/tenant_users/tenant_users.module';
+import { AuthorizationModule } from '../authorization/authorization.module';
+import { SharedTaskEntity } from '../sharing/entities/shared_task.entity';
 
 import {
   REDIS_DATABASE_HOST_KEY,
@@ -106,6 +116,7 @@ import {
   imports: [
     ConfigModule,
     TenantUsersModule,
+    AuthorizationModule,
     TypeOrmModule.forFeature([
       ScheduledTaskEntity,
       ScheduledTaskHistoryEntity,
@@ -130,8 +141,11 @@ import {
       ScheduleScenarioManageRecordEntity,
       PlannerGuestEntity,
       PlannerGuestGrantEntity,
+      PlannerItemLockEntity,
+      PlannerItemCommentEntity,
       SharedResourceEntity,
       SharedProjectEntity,
+      SharedTaskEntity,
       SharingInvitationEntity,
       ConfigObjectEntity,
       ConfigCustomObjectInstanceEntity,
@@ -178,6 +192,7 @@ import {
     PlannerManageController,
     PlannerPeopleController,
     PlannerCollabController,
+    PlannerHumanCollabController,
     PlannerPhaseDockController,
     PlannerProfileController,
   ],
@@ -206,6 +221,11 @@ import {
     PlannerGuestService,
     PlannerPartnerInviteService,
     PlannerGuestPortalService,
+    PlannerCollaboratorAccessService,
+    PlannerSharedWithMeService,
+    PlannerCollabPresenceService,
+    PlannerItemLockService,
+    PlannerItemCommentService,
     PlannerPhaseDockService,
     PlannerProfileService,
     PlannerEventsRedisBridge,

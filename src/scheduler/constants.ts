@@ -84,6 +84,9 @@ export const MICROSERVICE_PLANNER_CONFLICTS_PATTERN =
   'v0.1_scheduler_planner_conflicts';
 export const MICROSERVICE_PLANNER_QUEUE_PATTERN =
   'v0.1_scheduler_planner_queue';
+/** A2.1 — partner own-Planner “Shared with me” inbox (partner home tenantId) */
+export const MICROSERVICE_PLANNER_SHARED_WITH_ME_PATTERN =
+  'v0.1_scheduler_planner_shared_with_me';
 
 /** Planner mutate (task sheet + impact apply) */
 export const MICROSERVICE_PLANNER_TASK_UPSERT_PATTERN =
@@ -159,6 +162,26 @@ export const MICROSERVICE_PLANNER_PROCESS_RUNS_LIST_PATTERN =
   'v0.1_scheduler_planner_process_runs_list';
 export const MICROSERVICE_PLANNER_PROCESS_RUN_APPEND_PATTERN =
   'v0.1_scheduler_planner_process_run_append';
+
+/** Phase 2 — human collab presence / locks / comments */
+export const MICROSERVICE_PLANNER_COLLAB_PRESENCE_HEARTBEAT_PATTERN =
+  'v0.1_scheduler_planner_collab_presence_heartbeat';
+export const MICROSERVICE_PLANNER_COLLAB_PRESENCE_LIST_PATTERN =
+  'v0.1_scheduler_planner_collab_presence_list';
+export const MICROSERVICE_PLANNER_COLLAB_LOCK_ACQUIRE_PATTERN =
+  'v0.1_scheduler_planner_collab_lock_acquire';
+export const MICROSERVICE_PLANNER_COLLAB_LOCK_RELEASE_PATTERN =
+  'v0.1_scheduler_planner_collab_lock_release';
+export const MICROSERVICE_PLANNER_COLLAB_LOCK_HEARTBEAT_PATTERN =
+  'v0.1_scheduler_planner_collab_lock_heartbeat';
+export const MICROSERVICE_PLANNER_COLLAB_LOCK_LIST_PATTERN =
+  'v0.1_scheduler_planner_collab_lock_list';
+export const MICROSERVICE_PLANNER_COLLAB_COMMENT_LIST_PATTERN =
+  'v0.1_scheduler_planner_collab_comment_list';
+export const MICROSERVICE_PLANNER_COLLAB_COMMENT_CREATE_PATTERN =
+  'v0.1_scheduler_planner_collab_comment_create';
+export const MICROSERVICE_PLANNER_COLLAB_COMMENT_DELETE_PATTERN =
+  'v0.1_scheduler_planner_collab_comment_delete';
 
 /** Dec 2026 — in-Planner profile previews + integrated task detail (PL-06/07/08) */
 export const MICROSERVICE_PLANNER_TENANT_PROFILE_PATTERN =
@@ -254,6 +277,10 @@ export const SCHEDULER_DOMAIN_EVENT_SCENARIO_PROMOTED =
   'scheduler.scenario.promoted';
 export const SCHEDULER_DOMAIN_EVENT_CONFLICTS_CHANGED =
   'scheduler.conflicts.changed';
+export const SCHEDULER_DOMAIN_EVENT_COLLAB_PRESENCE =
+  'scheduler.collab.presence';
+export const SCHEDULER_DOMAIN_EVENT_COLLAB_LOCK = 'scheduler.collab.lock';
+export const SCHEDULER_DOMAIN_EVENT_COLLAB_COMMENT = 'scheduler.collab.comment';
 export const SCHEDULER_DOMAIN_EVENT_REQUIREMENT_UPDATED =
   'scheduler.requirement.updated';
 
