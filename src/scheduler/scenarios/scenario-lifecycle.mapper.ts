@@ -54,6 +54,9 @@ export function mapScenarioView(
     createdBy: scenario.createdBy,
     createdAt: toIso(scenario.createdAt) ?? new Date(0).toISOString(),
     updatedAt: toIso(scenario.updatedAt) ?? new Date(0).toISOString(),
+    conflictOfScenarioId: scenario.conflictOfScenarioId ?? null,
+    conflictOfPlannedTaskId: scenario.conflictOfPlannedTaskId ?? null,
+    conflictOpenedBy: scenario.conflictOpenedBy ?? null,
     ...(extras && 'definitiveScenarioId' in extras
       ? { definitiveScenarioId: extras.definitiveScenarioId ?? null }
       : {}),

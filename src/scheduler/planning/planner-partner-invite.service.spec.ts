@@ -39,6 +39,7 @@ describe('PlannerPartnerInviteService', () => {
     guestRows?: unknown[];
     draftRows?: unknown[];
     partnerMissing?: boolean;
+    tasks?: Array<{ taskId: number }>;
   }) {
     const companyChain = chainable({
       getMany: jest
@@ -59,7 +60,11 @@ describe('PlannerPartnerInviteService', () => {
 
     return new PlannerPartnerInviteService(
       { assertTenantAccess: jest.fn().mockResolvedValue({}) } as any,
-      {} as any,
+      {
+        query: jest.fn().mockResolvedValue(
+          opts?.partnerMissing ? [] : [{ tenant_id: 21 }],
+        ),
+      } as any,
       {
         findOne: jest.fn().mockResolvedValue({
           projectId: 4,
@@ -72,13 +77,17 @@ describe('PlannerPartnerInviteService', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any,
+      {
+        find: jest.fn().mockResolvedValue(opts?.tasks ?? [{ taskId: 10 }]),
+      } as any,
       { createQueryBuilder: jest.fn().mockReturnValue(companyChain) } as any,
       { createQueryBuilder: jest.fn().mockReturnValue(guestChain) } as any,
       { createQueryBuilder: jest.fn().mockReturnValue(manageChain) } as any,
     );
   }
 
-  it('rejects pick mode without resourceIds', async () => {
+  it('rejects legacy pick mode without resourceIds', async () => {
     const service = buildService();
 
     await expect(
@@ -92,6 +101,42 @@ describe('PlannerPartnerInviteService', () => {
     ).rejects.toMatchObject({
       error: expect.objectContaining({
         errorCode: 'partner_pick_requires_resources',
+      }),
+    });
+  });
+
+  it('rejects pick_tasks mode without taskIds', async () => {
+    const service = buildService();
+
+    await expect(
+      service.inviteCompany(1, {
+        tenantId: 20,
+        partnerTenantId: 21,
+        projectId: 4,
+        shareMode: 'pick_tasks',
+        taskIds: [],
+      }),
+    ).rejects.toMatchObject({
+      error: expect.objectContaining({
+        errorCode: 'partner_pick_requires_tasks',
+      }),
+    });
+  });
+
+  it('rejects pick_tasks when taskIds are not on the project', async () => {
+    const service = buildService({ tasks: [{ taskId: 10 }] });
+
+    await expect(
+      service.inviteCompany(1, {
+        tenantId: 20,
+        partnerTenantId: 21,
+        projectId: 4,
+        shareMode: 'pick_tasks',
+        taskIds: [10, 99],
+      }),
+    ).rejects.toMatchObject({
+      error: expect.objectContaining({
+        errorCode: 'partner_invalid_tasks',
       }),
     });
   });
@@ -159,12 +204,16 @@ describe('PlannerPartnerInviteService', () => {
     });
   });
 
-  it('exposes partnerSearch catalog with badges only', () => {
+  it('exposes partnerSearch catalog with badges only and pick_tasks mode', () => {
     const service = buildService();
     expect(service.catalog().partnerSearch).toMatchObject({
       pattern: 'v0.1_scheduler_planner_partner_search',
       badges: ['guest', 'company'],
       addPartnerIsGuestOnly: true,
     });
+    expect(service.catalog().partnerCollaborate.shareModes).toEqual([
+      'share_all_project',
+      'pick_tasks',
+    ]);
   });
 });

@@ -103,6 +103,34 @@ export class ScheduleScenarioEntity {
   })
   createdBy!: number | null;
 
+  /** Slice C Mode C — parent scenario this conflict draft forked from. */
+  @Index('idx_scenario_conflict_of')
+  @Column({
+    name: 'conflict_of_scenario_id',
+    type: 'bigint',
+    unsigned: true,
+    nullable: true,
+  })
+  conflictOfScenarioId!: number | null;
+
+  /** Slice C Mode C — disputed planned task. */
+  @Column({
+    name: 'conflict_of_planned_task_id',
+    type: 'bigint',
+    unsigned: true,
+    nullable: true,
+  })
+  conflictOfPlannedTaskId!: number | null;
+
+  /** Slice C Mode C — user who opened the conflict draft. */
+  @Column({
+    name: 'conflict_opened_by',
+    type: 'int',
+    unsigned: true,
+    nullable: true,
+  })
+  conflictOpenedBy!: number | null;
+
   @CreateDateColumn({
     name: 'created_at',
     type: 'datetime',

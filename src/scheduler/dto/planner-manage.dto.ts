@@ -321,9 +321,21 @@ export class PlannerPartnerCompanyInviteDto {
   @Type(() => Number)
   projectId!: number;
 
-  @IsIn(['share_all_project', 'pick'])
-  shareMode!: 'share_all_project' | 'pick';
+  @IsIn(['share_all_project', 'pick_tasks', 'pick'])
+  shareMode!: 'share_all_project' | 'pick_tasks' | 'pick';
 
+  /** Required when shareMode=pick_tasks. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsInt({ each: true })
+  @Type(() => Number)
+  taskIds?: number[];
+
+  /**
+   * Optional people share (humans).
+   * Required when shareMode=pick (deprecated people-only mode).
+   */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(200)

@@ -183,6 +183,16 @@ export const MICROSERVICE_PLANNER_COLLAB_COMMENT_CREATE_PATTERN =
 export const MICROSERVICE_PLANNER_COLLAB_COMMENT_DELETE_PATTERN =
   'v0.1_scheduler_planner_collab_comment_delete';
 
+/** Phase 2 Slice C — Mode B takeover + Mode C conflict fork */
+export const MICROSERVICE_PLANNER_COLLAB_TAKEOVER_REQUEST_PATTERN =
+  'v0.1_scheduler_planner_collab_takeover_request';
+export const MICROSERVICE_PLANNER_COLLAB_TAKEOVER_RESOLVE_PATTERN =
+  'v0.1_scheduler_planner_collab_takeover_resolve';
+export const MICROSERVICE_PLANNER_COLLAB_TAKEOVER_LIST_PATTERN =
+  'v0.1_scheduler_planner_collab_takeover_list';
+export const MICROSERVICE_PLANNER_COLLAB_CONFLICT_FORK_PATTERN =
+  'v0.1_scheduler_planner_collab_conflict_fork';
+
 /** Dec 2026 — in-Planner profile previews + integrated task detail (PL-06/07/08) */
 export const MICROSERVICE_PLANNER_TENANT_PROFILE_PATTERN =
   'v0.1_scheduler_planner_tenant_profile';
@@ -281,6 +291,8 @@ export const SCHEDULER_DOMAIN_EVENT_COLLAB_PRESENCE =
   'scheduler.collab.presence';
 export const SCHEDULER_DOMAIN_EVENT_COLLAB_LOCK = 'scheduler.collab.lock';
 export const SCHEDULER_DOMAIN_EVENT_COLLAB_COMMENT = 'scheduler.collab.comment';
+export const SCHEDULER_DOMAIN_EVENT_COLLAB_TAKEOVER =
+  'scheduler.collab.takeover';
 export const SCHEDULER_DOMAIN_EVENT_REQUIREMENT_UPDATED =
   'scheduler.requirement.updated';
 

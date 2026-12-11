@@ -384,7 +384,6 @@ export class AuthService {
     let tenantId: number | undefined = undefined;
 
     if (tenantUserId) {
-      console.log('tenantUserId', tenantUserId);
       // If tenantUserId is provided, query by tenantUserId to get tenantId
       const tenantUser = await this.tenantUsersRepository.findOne({
         where: { tenantUserId },
@@ -394,13 +393,23 @@ export class AuthService {
         tenantId = tenantUser.tenantId;
       }
     } else {
-      // Check if there's any tenant record for this userId (user owns a tenant)
+      // Owner of a tenant (tenants.user_id)
       const tenant = await this.tenantRepository.findOne({
         where: { userId },
       });
       if (tenant) {
         isTenantUser = true;
         tenantId = tenant.tenantId;
+      } else {
+        // Company member (not owner): first active tenant_users membership
+        const membership = await this.tenantUsersRepository.findOne({
+          where: { userId, statusId: 1 },
+          order: { tenantUserId: 'ASC' },
+        });
+        if (membership) {
+          isTenantUser = true;
+          tenantId = membership.tenantId;
+        }
       }
     }
 

@@ -29,7 +29,7 @@ const PARTNER_COLLAB: CollabPack = {
   processTemplateName: 'Planner Partner — Collaborate',
   displayName: 'Partner collaboration invite',
   description:
-    'Invite a SIX-1 partner company to a project (share-all or pick people). Writes shared_* grants.',
+    'Invite a SIX-1 partner company to a project (share-all or pick tasks; optional people). Writes shared_* grants.',
   fields: [
     {
       fieldKey: 'partnerTenantId',
@@ -50,11 +50,21 @@ const PARTNER_COLLAB: CollabPack = {
       label: 'Share mode',
       fieldType: 'select',
       required: true,
-      validation: { type: 'string', enum: ['share_all_project', 'pick'] },
+      validation: {
+        type: 'string',
+        enum: ['share_all_project', 'pick_tasks', 'pick'],
+      },
+    },
+    {
+      fieldKey: 'taskIds',
+      label: 'Task ids (pick_tasks mode)',
+      fieldType: 'json',
+      required: false,
+      validation: { type: 'array' },
     },
     {
       fieldKey: 'resourceIds',
-      label: 'People resource ids (pick mode)',
+      label: 'People resource ids (optional)',
       fieldType: 'json',
       required: false,
       validation: { type: 'array' },

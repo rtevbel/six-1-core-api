@@ -23,6 +23,10 @@ export interface ScheduleScenarioView {
   createdAt: string;
   updatedAt: string;
   definitiveScenarioId?: number | null;
+  /** Slice C Mode C — set when this draft is a conflict fork. */
+  conflictOfScenarioId?: number | null;
+  conflictOfPlannedTaskId?: number | null;
+  conflictOpenedBy?: number | null;
 }
 
 export interface ScheduleScenarioVersionSummaryView {

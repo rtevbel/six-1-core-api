@@ -7,30 +7,40 @@ import {
   MICROSERVICE_PLANNER_COLLAB_COMMENT_CREATE_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_COMMENT_DELETE_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_COMMENT_LIST_PATTERN,
+  MICROSERVICE_PLANNER_COLLAB_CONFLICT_FORK_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_LOCK_ACQUIRE_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_LOCK_HEARTBEAT_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_LOCK_LIST_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_LOCK_RELEASE_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_PRESENCE_HEARTBEAT_PATTERN,
   MICROSERVICE_PLANNER_COLLAB_PRESENCE_LIST_PATTERN,
+  MICROSERVICE_PLANNER_COLLAB_TAKEOVER_LIST_PATTERN,
+  MICROSERVICE_PLANNER_COLLAB_TAKEOVER_REQUEST_PATTERN,
+  MICROSERVICE_PLANNER_COLLAB_TAKEOVER_RESOLVE_PATTERN,
 } from '../constants';
 import {
   PlannerCollabCommentCreateDto,
   PlannerCollabCommentDeleteDto,
   PlannerCollabCommentListDto,
+  PlannerCollabConflictForkDto,
   PlannerCollabLockAcquireDto,
   PlannerCollabLockHeartbeatDto,
   PlannerCollabLockListDto,
   PlannerCollabLockReleaseDto,
   PlannerCollabPresenceHeartbeatDto,
   PlannerCollabPresenceListDto,
+  PlannerCollabTakeoverListDto,
+  PlannerCollabTakeoverRequestDto,
+  PlannerCollabTakeoverResolveDto,
 } from '../dto/planner-human-collab.dto';
 import { PlannerCollabPresenceService } from './planner-collab-presence.service';
+import { PlannerConflictForkService } from './planner-conflict-fork.service';
 import { PlannerItemCommentService } from './planner-item-comment.service';
 import { PlannerItemLockService } from './planner-item-lock.service';
+import { PlannerLockTakeoverService } from './planner-lock-takeover.service';
 
 /**
- * Phase 2 human collab — presence, item locks, comments (host + future partners).
+ * Phase 2 human collab — presence, locks, comments, takeover (B), conflict fork (C).
  * Separate from partner-invite / guest-portal PlannerCollabController.
  */
 @Controller('planner-human-collab')
@@ -40,6 +50,8 @@ export class PlannerHumanCollabController {
     private readonly presence: PlannerCollabPresenceService,
     private readonly locks: PlannerItemLockService,
     private readonly comments: PlannerItemCommentService,
+    private readonly takeovers: PlannerLockTakeoverService,
+    private readonly conflictFork: PlannerConflictForkService,
   ) {}
 
   @MessagePattern(MICROSERVICE_PLANNER_COLLAB_PRESENCE_HEARTBEAT_PATTERN)
@@ -132,5 +144,46 @@ export class PlannerHumanCollabController {
     @Payload('data') dto: PlannerCollabCommentDeleteDto,
   ) {
     return this.comments.softDelete(userId, dto);
+  }
+
+  @MessagePattern(MICROSERVICE_PLANNER_COLLAB_TAKEOVER_REQUEST_PATTERN)
+  @RequirePermissions('scheduler.collab.lock')
+  @UsePipes(AppRpcValidationPipe)
+  takeoverRequest(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerCollabTakeoverRequestDto,
+  ) {
+    return this.takeovers.request(userId, dto);
+  }
+
+  @MessagePattern(MICROSERVICE_PLANNER_COLLAB_TAKEOVER_RESOLVE_PATTERN)
+  @RequirePermissions('scheduler.read')
+  @UsePipes(AppRpcValidationPipe)
+  takeoverResolve(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerCollabTakeoverResolveDto,
+  ) {
+    // Holder may resolve without takeover_resolve; managers need that perm — service enforces.
+    return this.takeovers.resolve(userId, dto);
+  }
+
+  @MessagePattern(MICROSERVICE_PLANNER_COLLAB_TAKEOVER_LIST_PATTERN)
+  @RequirePermissions('scheduler.read')
+  @UsePipes(AppRpcValidationPipe)
+  takeoverList(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerCollabTakeoverListDto,
+  ) {
+    return this.takeovers.list(userId, dto);
+  }
+
+  @MessagePattern(MICROSERVICE_PLANNER_COLLAB_CONFLICT_FORK_PATTERN)
+  @RequirePermissions('scheduler.scenario.manage')
+  @UsePipes(AppRpcValidationPipe)
+  conflictForkCreate(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerCollabConflictForkDto,
+  ) {
+    return this.conflictFork.fork(userId, dto);
   }
 }

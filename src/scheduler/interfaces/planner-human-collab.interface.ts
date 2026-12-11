@@ -64,3 +64,40 @@ export interface PlannerCommentListView {
 export interface PlannerCommentDeleteView {
   deleted: true;
 }
+
+export type PlannerTakeoverStatusView =
+  | 'pending'
+  | 'approved'
+  | 'denied'
+  | 'expired'
+  | 'cancelled';
+
+export interface PlannerTakeoverView {
+  requestId: number;
+  scenarioId: number;
+  plannedTaskId: number;
+  requesterUserId: number;
+  requesterHomeTenantId: number;
+  holderUserId: number;
+  status: PlannerTakeoverStatusView;
+  createdAt: string;
+  resolvedAt: string | null;
+  resolvedBy: number | null;
+}
+
+export interface PlannerTakeoverListView {
+  requests: PlannerTakeoverView[];
+}
+
+export interface PlannerConflictForkView {
+  scheduleScenarioId: number;
+  schedulingRequirementId: number;
+  tenantId: number;
+  name: string;
+  parentScenarioId: number | null;
+  conflictOfScenarioId: number | null;
+  conflictOfPlannedTaskId: number | null;
+  conflictOpenedBy: number | null;
+  status: string;
+  revision: number;
+}
