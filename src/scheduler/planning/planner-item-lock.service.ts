@@ -209,6 +209,69 @@ export class PlannerItemLockService {
   }
 
   /**
+   * Transfer an active lease to another collaborator (Mode B approve).
+   * Caller must already have authorized the transfer.
+   */
+  async transferTo(
+    tenantId: number,
+    scenarioId: number,
+    plannedTaskId: number,
+    toUserId: number,
+    toHomeTenantId: number,
+    clientId: string,
+    actorId: number,
+  ): Promise<PlannerLockView> {
+    const now = new Date();
+    await this.lockRepo.delete({
+      scheduleScenarioId: scenarioId,
+      plannedTaskId,
+      expiresAt: LessThan(now),
+    });
+
+    let existing = await this.lockRepo.findOne({
+      where: { scheduleScenarioId: scenarioId, plannedTaskId },
+    });
+
+    if (!existing || existing.expiresAt.getTime() <= now.getTime()) {
+      throw new RpcException({
+        statusCode: 404,
+        message: 'Lock not found',
+        errorCode: 'lock_not_found',
+      });
+    }
+
+    existing.holderUserId = toUserId;
+    existing.holderHomeTenantId = toHomeTenantId;
+    existing.clientId = clientId;
+    existing.acquiredAt = now;
+    existing.expiresAt = this.expiresAt(now);
+    existing = await this.lockRepo.save(existing);
+    this.emitLock(existing, 'transfer', actorId);
+    return this.toView(existing);
+  }
+
+  /**
+   * Active lock for a planned task, or null if none / expired.
+   */
+  async findActive(
+    tenantId: number,
+    scenarioId: number,
+    plannedTaskId: number,
+  ): Promise<PlannerItemLockEntity | null> {
+    const existing = await this.lockRepo.findOne({
+      where: {
+        tenantId,
+        scheduleScenarioId: scenarioId,
+        plannedTaskId,
+      },
+    });
+    if (!existing || existing.expiresAt.getTime() <= Date.now()) {
+      return null;
+    }
+    return existing;
+  }
+
+  /**
    * Mutate gate: block writes when another user holds an active lease.
    */
   async assertWritable(

@@ -37,7 +37,7 @@ export interface PlannerNotifyPayload {
   actorHomeTenantId?: number | null;
   count?: number;
   cause?: PlannerNotifyCause;
-  /** Collab extras (presence / lock / comment) */
+  /** Collab extras (presence / lock / comment / takeover) */
   plannedTaskId?: number | null;
   holderUserId?: number | null;
   holderHomeTenantId?: number | null;
@@ -45,4 +45,7 @@ export interface PlannerNotifyPayload {
   action?: string;
   commentId?: number | null;
   users?: unknown[];
+  requestId?: number | null;
+  status?: string | null;
+  requesterUserId?: number | null;
 }

@@ -18,6 +18,7 @@ import {
   SCHEDULER_DOMAIN_EVENT_COLLAB_COMMENT,
   SCHEDULER_DOMAIN_EVENT_COLLAB_LOCK,
   SCHEDULER_DOMAIN_EVENT_COLLAB_PRESENCE,
+  SCHEDULER_DOMAIN_EVENT_COLLAB_TAKEOVER,
   SCHEDULER_DOMAIN_EVENT_CONFLICTS_CHANGED,
   SCHEDULER_DOMAIN_EVENT_SCENARIO_PROMOTED,
   SCHEDULER_DOMAIN_EVENT_SCENARIO_UPDATED,
@@ -46,6 +47,9 @@ type DomainPayload = {
   action?: string;
   commentId?: number | null;
   users?: unknown[];
+  requestId?: number | null;
+  status?: string | null;
+  requesterUserId?: number | null;
 };
 
 /**
@@ -183,6 +187,24 @@ export class PlannerEventsRedisBridge
       scenarioId: this.scenarioId(payload),
       plannedTaskId: payload.plannedTaskId ?? null,
       commentId: payload.commentId ?? null,
+      action: payload.action,
+      changedAt: new Date().toISOString(),
+      actorId: payload.actorId ?? payload.actorUserId ?? null,
+      actorHomeTenantId: payload.actorHomeTenantId ?? null,
+    });
+  }
+
+  @OnEvent(SCHEDULER_DOMAIN_EVENT_COLLAB_TAKEOVER)
+  async onCollabTakeover(payload: DomainPayload): Promise<void> {
+    await this.publish({
+      type: 'scheduler.collab.takeover',
+      tenantId: payload.tenantId,
+      scenarioId: this.scenarioId(payload),
+      plannedTaskId: payload.plannedTaskId ?? null,
+      requestId: payload.requestId ?? null,
+      status: payload.status ?? null,
+      requesterUserId: payload.requesterUserId ?? null,
+      holderUserId: payload.holderUserId ?? null,
       action: payload.action,
       changedAt: new Date().toISOString(),
       actorId: payload.actorId ?? payload.actorUserId ?? null,

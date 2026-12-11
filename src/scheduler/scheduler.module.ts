@@ -27,6 +27,7 @@ import { PlannerGuestEntity } from './entities/planner_guest.entity';
 import { PlannerGuestGrantEntity } from './entities/planner_guest_grant.entity';
 import { PlannerItemLockEntity } from './entities/planner_item_lock.entity';
 import { PlannerItemCommentEntity } from './entities/planner_item_comment.entity';
+import { PlannerLockTakeoverRequestEntity } from './entities/planner_lock_takeover_request.entity';
 import { SharedResourceEntity } from '../sharing/entities/shared_resource.entity';
 import { SharedProjectEntity } from '../sharing/entities/shared_project.entity';
 import { SharingInvitationEntity } from '../sharing/entities/sharing_invitation.entity';
@@ -97,6 +98,8 @@ import { PlannerSharedWithMeService } from './planning/planner-shared-with-me.se
 import { PlannerCollabPresenceService } from './planning/planner-collab-presence.service';
 import { PlannerItemLockService } from './planning/planner-item-lock.service';
 import { PlannerItemCommentService } from './planning/planner-item-comment.service';
+import { PlannerLockTakeoverService } from './planning/planner-lock-takeover.service';
+import { PlannerConflictForkService } from './planning/planner-conflict-fork.service';
 import { PlannerPhaseDockService } from './planning/planner-phase-dock.service';
 import { PlannerPhaseDockController } from './planning/planner-phase-dock.controller';
 import { PlannerProfileService } from './planning/planner-profile.service';
@@ -143,6 +146,7 @@ import {
       PlannerGuestGrantEntity,
       PlannerItemLockEntity,
       PlannerItemCommentEntity,
+      PlannerLockTakeoverRequestEntity,
       SharedResourceEntity,
       SharedProjectEntity,
       SharedTaskEntity,
@@ -226,6 +230,8 @@ import {
     PlannerCollabPresenceService,
     PlannerItemLockService,
     PlannerItemCommentService,
+    PlannerLockTakeoverService,
+    PlannerConflictForkService,
     PlannerPhaseDockService,
     PlannerProfileService,
     PlannerEventsRedisBridge,

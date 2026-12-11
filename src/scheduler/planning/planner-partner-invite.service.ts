@@ -11,14 +11,33 @@ import { PlannerGuestEntity } from '../entities/planner_guest.entity';
 import { ScheduleScenarioManageRecordEntity } from '../entities/schedule_scenario_manage_record.entity';
 import { SharedProjectEntity } from '../../sharing/entities/shared_project.entity';
 import { SharedResourceEntity } from '../../sharing/entities/shared_resource.entity';
+import { SharedTaskEntity } from '../../sharing/entities/shared_task.entity';
 import { SharingInvitationEntity } from '../../sharing/entities/sharing_invitation.entity';
+import { TaskEntity } from '../../projects/tasks/entities/task.entity';
 import {
   PLANNER_ASSET_SHARE_PROCESS_KEY,
   PLANNER_PARTNER_COLLABORATE_PROCESS_KEY,
 } from '../seed/planner-partner-asset-process-pack.seed';
 import { GLOBAL_SYSTEM_TENANT_ID } from '../../tenants/system-tenant.bootstrap';
 
-export type PartnerShareMode = 'share_all_project' | 'pick';
+/**
+ * Work-scope modes for partner invite.
+ * - share_all_project: project grant; partner sees all tasks (no shared_tasks rows).
+ * - pick_tasks: project grant + shared_tasks for selected task ids.
+ * - pick: deprecated people-only pick; project-wide work scope (kept for older FE/DP).
+ */
+export type PartnerShareMode = 'share_all_project' | 'pick_tasks' | 'pick';
+
+type ProjectPermissionLevel = 'view' | 'edit' | 'manage';
+type TaskPermissionLevel = 'view' | 'edit' | 'assign';
+
+function mapProjectPermissionToTask(
+  permission: ProjectPermissionLevel,
+): TaskPermissionLevel {
+  if (permission === 'view') return 'view';
+  if (permission === 'manage') return 'assign';
+  return 'edit';
+}
 
 /** Display badge only — not a Kind form control. */
 export type PlannerPartnerSearchBadge = 'guest' | 'company';
@@ -59,8 +78,12 @@ export class PlannerPartnerInviteService {
     private readonly sharedProjectRepo: Repository<SharedProjectEntity>,
     @InjectRepository(SharedResourceEntity)
     private readonly sharedResourceRepo: Repository<SharedResourceEntity>,
+    @InjectRepository(SharedTaskEntity)
+    private readonly sharedTaskRepo: Repository<SharedTaskEntity>,
     @InjectRepository(SharingInvitationEntity)
     private readonly invitationRepo: Repository<SharingInvitationEntity>,
+    @InjectRepository(TaskEntity)
+    private readonly taskRepo: Repository<TaskEntity>,
     @InjectRepository(TenantEntity)
     private readonly tenantRepo: Repository<TenantEntity>,
     @InjectRepository(PlannerGuestEntity)
@@ -74,7 +97,8 @@ export class PlannerPartnerInviteService {
       partnerCollaborate: {
         processKey: PLANNER_PARTNER_COLLABORATE_PROCESS_KEY,
         objectType: 'planner_partner_collaborate',
-        shareModes: ['share_all_project', 'pick'],
+        shareModes: ['share_all_project', 'pick_tasks'],
+        /** Optional people share via resourceIds — separate from work scope. */
         humansOnly: true,
       },
       partnerSearch: {
@@ -292,7 +316,9 @@ export class PlannerPartnerInviteService {
   }
 
   /**
-   * Invite partner company to a project: share-all people on project scope or pick resource ids.
+   * Invite partner company to a project.
+   * Work scope: share_all_project | pick_tasks (taskIds).
+   * People: optional resourceIds (or legacy shareMode=pick requiring people).
    */
   async inviteCompany(
     userId: number,
@@ -301,14 +327,16 @@ export class PlannerPartnerInviteService {
       partnerTenantId: number;
       projectId: number;
       shareMode: PartnerShareMode;
+      taskIds?: number[];
       resourceIds?: number[];
-      projectPermission?: 'view' | 'edit' | 'manage';
+      projectPermission?: ProjectPermissionLevel;
       resourcePermission?: 'view' | 'use' | 'manage';
       validFrom?: string;
       validUntil?: string | null;
     },
   ): Promise<{
     sharedProjectId: number;
+    sharedTaskIds: number[];
     sharedResourceIds: number[];
     invitationId: number;
     invitationToken: string;
@@ -339,42 +367,27 @@ export class PlannerPartnerInviteService {
     const validUntil = input.validUntil ? new Date(input.validUntil) : null;
     const projectPermission = input.projectPermission ?? 'edit';
     const resourcePermission = input.resourcePermission ?? 'use';
+    const taskPermission = mapProjectPermissionToTask(projectPermission);
 
-    let humanIds: number[] = [];
-    if (input.shareMode === 'share_all_project') {
-      const humans = await this.resourceRepo.find({
-        where: { tenantId: input.tenantId, type: 'human' },
-        take: 500,
-      });
-      humanIds = humans.map((h) => h.resourceId);
-    } else {
-      const ids = [...new Set((input.resourceIds ?? []).map(Number))].filter(
-        (n) => Number.isFinite(n) && n > 0,
-      );
-      if (!ids.length) {
-        throw new RpcException({
-          statusCode: 400,
-          message: 'pick mode requires resourceIds (human resources)',
-          errorCode: 'partner_pick_requires_resources',
-        });
-      }
-      const humans = await this.resourceRepo.find({
-        where: { tenantId: input.tenantId, type: 'human', resourceId: In(ids) },
-      });
-      if (humans.length !== ids.length) {
-        throw new RpcException({
-          statusCode: 400,
-          message: 'One or more resourceIds are not owned human resources',
-          errorCode: 'partner_invalid_resources',
-        });
-      }
-      humanIds = humans.map((h) => h.resourceId);
-    }
+    const selectedTaskIds = await this.resolveTaskIdsForInvite(
+      input.tenantId,
+      input.projectId,
+      input.shareMode,
+      input.taskIds,
+    );
+
+    const humanIds = await this.resolveHumanIdsForInvite(
+      input.tenantId,
+      input.shareMode,
+      input.resourceIds,
+    );
 
     return this.dataSource.transaction(async (manager) => {
       const spRepo = manager.getRepository(SharedProjectEntity);
+      const stRepo = manager.getRepository(SharedTaskEntity);
       const srRepo = manager.getRepository(SharedResourceEntity);
       const invRepo = manager.getRepository(SharingInvitationEntity);
+      const taskRepo = manager.getRepository(TaskEntity);
 
       let sharedProject = await spRepo.findOne({
         where: {
@@ -401,6 +414,78 @@ export class PlannerPartnerInviteService {
             sharingStatus: 'pending',
           }),
         );
+      }
+
+      const projectTasks = await taskRepo.find({
+        where: {
+          projectId: input.projectId,
+          tenantId: input.tenantId,
+        },
+        select: ['taskId'],
+      });
+      const projectTaskIdSet = new Set(
+        projectTasks.map((t) => Number(t.taskId)).filter((id) => id > 0),
+      );
+
+      const existingTaskShares = await stRepo.find({
+        where: {
+          sharedByTenantId: input.tenantId,
+          sharedWithTenantId: input.partnerTenantId,
+          sharingStatus: In(['pending', 'active']),
+        },
+      });
+
+      const selectedTaskIdSet = new Set(selectedTaskIds);
+      const sharedTaskIds: number[] = [];
+
+      for (const row of existingTaskShares) {
+        const taskId = Number(row.taskId);
+        if (!projectTaskIdSet.has(taskId)) {
+          continue;
+        }
+        if (
+          input.shareMode === 'share_all_project' ||
+          input.shareMode === 'pick' ||
+          !selectedTaskIdSet.has(taskId)
+        ) {
+          row.sharingStatus = 'revoked';
+          row.revokedAt = new Date();
+          await stRepo.save(row);
+        }
+      }
+
+      if (input.shareMode === 'pick_tasks') {
+        for (const taskId of selectedTaskIds) {
+          let row = await stRepo.findOne({
+            where: {
+              taskId,
+              sharedByTenantId: input.tenantId,
+              sharedWithTenantId: input.partnerTenantId,
+            },
+          });
+          if (row) {
+            row.permissionLevel = taskPermission;
+            row.validFrom = validFrom;
+            row.validUntil = validUntil ?? undefined;
+            row.sharingStatus = 'pending';
+            row.revokedAt = undefined;
+            row.revokedBy = undefined;
+            row = await stRepo.save(row);
+          } else {
+            row = await stRepo.save(
+              stRepo.create({
+                taskId,
+                sharedByTenantId: input.tenantId,
+                sharedWithTenantId: input.partnerTenantId,
+                permissionLevel: taskPermission,
+                validFrom,
+                validUntil: validUntil ?? undefined,
+                sharingStatus: 'pending',
+              }),
+            );
+          }
+          sharedTaskIds.push(row.sharingId);
+        }
       }
 
       const sharedResourceIds: number[] = [];
@@ -451,11 +536,98 @@ export class PlannerPartnerInviteService {
 
       return {
         sharedProjectId: sharedProject.sharingId,
+        sharedTaskIds,
         sharedResourceIds,
         invitationId: invitation.invitationId,
         invitationToken,
       };
     });
+  }
+
+  private async resolveTaskIdsForInvite(
+    tenantId: number,
+    projectId: number,
+    shareMode: PartnerShareMode,
+    taskIds?: number[],
+  ): Promise<number[]> {
+    if (shareMode !== 'pick_tasks') {
+      return [];
+    }
+    const ids = [...new Set((taskIds ?? []).map(Number))].filter(
+      (n) => Number.isFinite(n) && n > 0,
+    );
+    if (!ids.length) {
+      throw new RpcException({
+        statusCode: 400,
+        message: 'pick_tasks mode requires taskIds',
+        errorCode: 'partner_pick_requires_tasks',
+      });
+    }
+    const tasks = await this.taskRepo.find({
+      where: {
+        tenantId,
+        projectId,
+        taskId: In(ids),
+      },
+      select: ['taskId'],
+    });
+    if (tasks.length !== ids.length) {
+      throw new RpcException({
+        statusCode: 400,
+        message: 'One or more taskIds are not owned tasks on this project',
+        errorCode: 'partner_invalid_tasks',
+      });
+    }
+    return tasks.map((t) => Number(t.taskId));
+  }
+
+  private async resolveHumanIdsForInvite(
+    tenantId: number,
+    shareMode: PartnerShareMode,
+    resourceIds?: number[],
+  ): Promise<number[]> {
+    const explicitIds = [...new Set((resourceIds ?? []).map(Number))].filter(
+      (n) => Number.isFinite(n) && n > 0,
+    );
+
+    if (shareMode === 'pick') {
+      if (!explicitIds.length) {
+        throw new RpcException({
+          statusCode: 400,
+          message: 'pick mode requires resourceIds (human resources)',
+          errorCode: 'partner_pick_requires_resources',
+        });
+      }
+    }
+
+    if (explicitIds.length) {
+      const humans = await this.resourceRepo.find({
+        where: {
+          tenantId,
+          type: 'human',
+          resourceId: In(explicitIds),
+        },
+      });
+      if (humans.length !== explicitIds.length) {
+        throw new RpcException({
+          statusCode: 400,
+          message: 'One or more resourceIds are not owned human resources',
+          errorCode: 'partner_invalid_resources',
+        });
+      }
+      return humans.map((h) => h.resourceId);
+    }
+
+    // share_all_project with no people list: share all owned humans (legacy).
+    if (shareMode === 'share_all_project') {
+      const humans = await this.resourceRepo.find({
+        where: { tenantId, type: 'human' },
+        take: 500,
+      });
+      return humans.map((h) => h.resourceId);
+    }
+
+    return [];
   }
 
   /**
