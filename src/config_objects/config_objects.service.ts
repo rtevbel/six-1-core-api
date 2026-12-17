@@ -197,6 +197,7 @@ import {
   resolveTenantIdFromSorCore,
 } from '../events/platform-config-object-event.util';
 import { provisionSorBoundCoreRecordFromSave } from '../automation/sor-bound-core-record.provisioner';
+import { materializeAfterDeferredProjectCreate } from '../automation/process-host/project-process-task-seed';
 import { PROCESS_INSTANCE_STEP_OBJECT_STATUS_ACTIVE } from '../automation/process-step-object-binding.constants';
 import {
   manyToManyJoinConfigToQueryConfig,
@@ -1829,6 +1830,36 @@ export class ConfigObjectsService {
           stepObjectInstanceId,
         ],
       );
+
+      if (objectType === 'project') {
+        const [stepRow] = await manager.query(
+          `SELECT oi.step_instance_id AS step_instance_id,
+                  pi.created_by AS created_by
+             FROM process_instance_step_object_instances oi
+             JOIN process_instance_steps s
+               ON s.step_instance_id = oi.step_instance_id
+             JOIN process_instances pi
+               ON pi.process_instance_id = s.process_instance_id
+            WHERE oi.step_object_instance_id = ?
+            LIMIT 1`,
+          [stepObjectInstanceId],
+        );
+        const excludeStepInstanceId = Number(stepRow?.step_instance_id ?? 0);
+        const createdBy =
+          Number(stepRow?.created_by) ||
+          Number(processContext?.createdBy) ||
+          1;
+        if (excludeStepInstanceId > 0) {
+          await materializeAfterDeferredProjectCreate({
+            entityManager: manager,
+            projectId: newCoreId,
+            tenantId: Number(binding.tenant_id ?? 0),
+            processInstanceId: Number(binding.process_instance_id),
+            createdBy,
+            excludeStepInstanceId,
+          });
+        }
+      }
 
       return this.applySorBoundPatchInTransaction(
         manager,

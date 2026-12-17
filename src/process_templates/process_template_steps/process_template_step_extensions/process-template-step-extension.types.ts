@@ -5,6 +5,20 @@ export interface ProcessTemplateStepUiExtension {
   groupName?: string;
 }
 
+/** Allowlisted defaults copied onto process-controlled tasks at seed time. */
+export interface ProcessTemplateStepTaskDefaults {
+  name?: string;
+  description?: string | null;
+  priority?: string;
+  estimatedDuration?: number;
+  effortHours?: number | null;
+  schedulingMode?: string;
+  defaultShiftHours?: number;
+  statusControl?: 'process' | 'hybrid' | 'manual' | string;
+  primaryAssigneeId?: number | null;
+  teamId?: number | null;
+}
+
 /**
  * Runner authoring extensions stored in `process_template_steps.step_extensions_json`.
  * `requiredPermissions` may also be set here; persisted on `required_permissions`.
@@ -16,6 +30,10 @@ export interface ProcessTemplateStepExtensionView {
   parallelGroupId?: string | null;
   ui?: ProcessTemplateStepUiExtension | null;
   requiredPermissions?: string[] | null;
+  /** When false, task seed skips this step (e.g. Planning / project-create step). */
+  seedTask?: boolean;
+  /** Field defaults for process-controlled tasks created from this step. */
+  taskDefaults?: ProcessTemplateStepTaskDefaults | null;
 }
 
 export interface ProcessTemplateStepExtensionResponse {

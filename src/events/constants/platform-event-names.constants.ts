@@ -34,6 +34,8 @@ export const PLATFORM_EVENT_NAMES = {
   TENANT_USER_INVITED: 'six1-event.tenant_user_invited',
   TENANT_USER_INVITATION_ACCEPTED: 'six1-event.tenant_user_invitation_accepted',
   TENANT_USER_INVITATION_EXPIRED: 'six1-event.tenant_user_invitation_expired',
+  /** Emitted when DP-A customer onboarding finishes (starts DP-B via process_start_rules). */
+  CUSTOMER_ONBOARDING_COMPLETED: 'six1-event.customer_onboarding.completed',
 } as const;
 
 export type PlatformEventName =
