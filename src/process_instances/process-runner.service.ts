@@ -11,6 +11,7 @@ import { ProcessStepPermissionService } from './process-step-permission.service'
 import { ProcessStepAssigneeService } from '../automation/process-step-assignee.service';
 import { ProcessStepLocksService } from './process_step_locks/process-step-locks.service';
 import { ConfigObjectStepExecutor } from '../automation/config-object-step-executor.service';
+import { resolveContextDefaultValues } from '../automation/process-host/task-defaults.util';
 import {
   PROCESS_RUNNER_DEFAULT_CHILD_DEPTH,
   PROCESS_RUNNER_MAX_CHILD_DEPTH,
@@ -221,8 +222,16 @@ export class ProcessRunnerService {
       const stepTriggers = (triggersByStep.get(step.step_instance_id) ?? []).map(
         stripStepIdFromTrigger,
       );
-      const stepObjectBindings =
-        objectBindings.get(step.step_instance_id) ?? [];
+      const contextDefaults = resolveContextDefaultValues(
+        instance.context as Record<string, unknown> | null,
+      );
+      const stepObjectBindings = (
+        objectBindings.get(step.step_instance_id) ?? []
+      ).map((binding) =>
+        contextDefaults
+          ? { ...binding, defaultValues: contextDefaults }
+          : binding,
+      );
       const extensions = parseRunnerStepExtensions(step.step_extensions_json);
       const evaluation = this.stepExtensionEvaluator.evaluate({
         processContext: instance.context,

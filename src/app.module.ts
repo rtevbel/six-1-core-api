@@ -40,6 +40,7 @@ import { TenantsModule } from './tenants/tenants.module';
 import { ProcessTemplatesModule } from './process_templates/process_templates.module';
 import { ProcessStartRulesModule } from './process_start_rules/process_start_rules.module';
 import { ProcessInstancesModule } from './process_instances/process_Instances.module';
+import { ProcessPublicAccessModule } from './process_instances/process_public_access/process-public-access.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ProjectsModule } from './projects/projects.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -151,6 +152,7 @@ import { platformEnvValidationSchema } from './config/platform-env.validation';
     ProjectsModule,
     AutomationModule,
     ProcessInstancesModule,
+    ProcessPublicAccessModule,
     StorageModule,
     SchedulerModule,
     CustomersModule,

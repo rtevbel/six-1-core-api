@@ -17,6 +17,13 @@ import {
 } from '../notifications/config/notification-platform.constants';
 import { REFERENCE_LIST_STRICT_VALIDATION_KEY } from '../config_objects/reference-list/reference-list.constants';
 import { SYSTEM_SETTINGS_ENCRYPTION_KEY } from '../settings/system_configurations/constants';
+import {
+  PUBLIC_ONBOARDING_EMBED_HMAC_SECRET_KEY,
+  PUBLIC_ONBOARDING_EMBED_KEY_REQUIRED_KEY,
+  PUBLIC_ONBOARDING_START_RATE_LIMIT_MAX_PER_CLIENT_KEY,
+  PUBLIC_ONBOARDING_START_RATE_LIMIT_MAX_PER_TENANT_KEY,
+  PUBLIC_ONBOARDING_START_RATE_LIMIT_WINDOW_SECONDS_KEY,
+} from '../process_instances/process_public_access/public-onboarding-embed.constants';
 
 /** Matches {@link parseNotificationPlatformFlag} truthy/falsy strings; empty = unset. */
 const OPTIONAL_BOOLEAN_ENV = Joi.string()
@@ -56,4 +63,17 @@ export const platformEnvValidationSchema = Joi.object({
   [REFERENCE_LIST_STRICT_VALIDATION_KEY]: OPTIONAL_BOOLEAN_ENV,
   /** Optional until secret settings are used; 32-byte key as base64 or 64-char hex. */
   [SYSTEM_SETTINGS_ENCRYPTION_KEY]: Joi.string().trim().empty('').optional(),
+  /** HMAC secret for signed public onboarding embed credentials. */
+  [PUBLIC_ONBOARDING_EMBED_HMAC_SECRET_KEY]: Joi.string()
+    .trim()
+    .empty('')
+    .min(16)
+    .optional(),
+  [PUBLIC_ONBOARDING_EMBED_KEY_REQUIRED_KEY]: OPTIONAL_BOOLEAN_ENV,
+  [PUBLIC_ONBOARDING_START_RATE_LIMIT_WINDOW_SECONDS_KEY]:
+    OPTIONAL_POSITIVE_INT_ENV,
+  [PUBLIC_ONBOARDING_START_RATE_LIMIT_MAX_PER_TENANT_KEY]:
+    OPTIONAL_POSITIVE_INT_ENV,
+  [PUBLIC_ONBOARDING_START_RATE_LIMIT_MAX_PER_CLIENT_KEY]:
+    OPTIONAL_POSITIVE_INT_ENV,
 });

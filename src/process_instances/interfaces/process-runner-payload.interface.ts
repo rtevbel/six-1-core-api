@@ -94,6 +94,11 @@ export interface ProcessRunnerStepObjectBinding {
   lastError: string | null;
   /** Gateway may call `v0.1_get_config_schema` with this object type. */
   schemaRef?: string;
+  /**
+   * Prefill hints from process `context.defaultValues` / `context.prefill`.
+   * Clients must apply only to empty fields (never overwrite Continue-later edits).
+   */
+  defaultValues?: Record<string, unknown> | null;
 }
 
 export interface ProcessRunnerStep {

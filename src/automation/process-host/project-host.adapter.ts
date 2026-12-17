@@ -12,20 +12,19 @@ import type {
   ProcessHostContext,
   StepStateChangedContext,
 } from './process-host.context';
-import { generateTaskIdentifierFromName } from './task-identifier.util';
+import {
+  ensureKanbanMappings,
+  materializeAfterDeferredProjectCreate,
+  seedProcessControlledTasks,
+  type SeedProcessControlledTasksParams,
+} from './project-process-task-seed';
 
 export interface ProjectHostStartData {
   projectId: number;
   statusIdByName: Record<string, number>;
 }
 
-type InstanceStepRow = {
-  step_instance_id: number;
-  name: string;
-  task_type: string | null;
-  step_order: number;
-  status: string;
-};
+export type { SeedProcessControlledTasksParams };
 
 /**
  * Tier 1 — project-bound processes: kanban mappings and process-controlled tasks.
@@ -133,109 +132,37 @@ export class ProjectHostAdapter extends BaseProcessHostAdapter {
       );
     }
 
-    const { projectId, statusIdByName } = hostData;
-    const em = ctx.entityManager;
-    const piId = ctx.processInstanceId;
-
-    const defaultMap: Record<string, string> = {
-      pending: 'To Do',
-      ready: 'Ready',
-      in_progress: 'In Progress',
-      completed: 'Done',
-      blocked: 'Blocked',
-      canceled: 'Done',
-    };
-
-    for (const [engineState, statusName] of Object.entries(defaultMap)) {
-      const taskStatusId = statusIdByName[statusName];
-      if (!taskStatusId) {
-        throw new Error(`Missing status id for ${statusName}`);
-      }
-      await em.query(
-        `INSERT IGNORE INTO project_step_status_mappings
-           (project_id, step_instance_id, step_engine_state, task_status_id)
-         VALUES (?, NULL, ?, ?)`,
-        [projectId, engineState, taskStatusId],
-      );
-    }
-
-    const instanceSteps: InstanceStepRow[] = await em.query(
-      `SELECT step_instance_id, name, task_type, step_order, status
-         FROM process_instance_steps
-        WHERE process_instance_id = ?
-        ORDER BY step_order ASC`,
-      [piId],
+    await ensureKanbanMappings(
+      ctx.entityManager,
+      hostData.projectId,
+      hostData.statusIdByName,
     );
 
-    if (!instanceSteps.length) {
-      return;
-    }
-
-    const mappingRows: Array<{
-      step_engine_state: string;
-      task_status_id: number;
-    }> = await em.query(
-      `SELECT step_engine_state, task_status_id
-         FROM project_step_status_mappings
-        WHERE project_id = ? AND step_instance_id IS NULL`,
-      [projectId],
-    );
-
-    const statusIdByEngineState = new Map<string, number>();
-    for (const r of mappingRows) {
-      statusIdByEngineState.set(r.step_engine_state, r.task_status_id);
-    }
-
-    const placeholders: string[] = [];
-    const values: unknown[] = [];
-
-    for (const s of instanceSteps) {
-      const mappedStatusId =
-        statusIdByEngineState.get(s.status) ?? statusIdByName['To Do'];
-      if (!mappedStatusId) {
-        throw new Error('Failed to resolve default task status id');
-      }
-
-      const identifier = s.name
-        ? generateTaskIdentifierFromName(s.name)
-        : `task-${s.step_instance_id}${projectId}`;
-
-      placeholders.push('(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,?, NOW())');
-      values.push(
-        projectId,
-        ctx.tenantId,
-        s.step_instance_id,
-        s.name,
-        identifier,
-        null,
-        'medium',
-        2.0,
-        null,
-        mappedStatusId,
-        'process',
-        null,
-        'manual',
-        4,
-        null,
-        null,
-        null,
-        null,
-        ctx.createdBy,
-        ctx.createdBy,
-      );
-    }
-
-    await em.query(
-      `INSERT INTO tasks
-         (project_id, tenant_id, step_instance_id, name, task_indentifier, description, priority, estimated_duration, parent_task_id, task_status_id, status_control, effort_hours , scheduling_mode , default_shift_hours , primary_assignee_id , team_id , start_constraint_utc , finish_constraint_utc , created_by, updated_by, created_at)
-       VALUES ${placeholders.join(',')}`,
-      values,
-    );
+    await seedProcessControlledTasks({
+      entityManager: ctx.entityManager,
+      projectId: hostData.projectId,
+      tenantId: ctx.tenantId,
+      processInstanceId: ctx.processInstanceId,
+      createdBy: ctx.createdBy,
+      statusIdByName: hostData.statusIdByName,
+      respectSeedTaskFlag: true,
+    });
   }
 
-  /**
-   * Move the task kanban column for process-controlled tasks (formerly in orchestrator).
-   */
+  /** @see materializeAfterDeferredProjectCreate */
+  async materializeAfterDeferredProjectCreate(
+    params: Parameters<typeof materializeAfterDeferredProjectCreate>[0],
+  ): Promise<void> {
+    return materializeAfterDeferredProjectCreate(params);
+  }
+
+  /** @see seedProcessControlledTasks */
+  async seedProcessControlledTasks(
+    params: SeedProcessControlledTasksParams,
+  ): Promise<void> {
+    return seedProcessControlledTasks(params);
+  }
+
   private async syncTaskColumn(
     em: ProcessHostContext['entityManager'],
     stepInstanceId: number,

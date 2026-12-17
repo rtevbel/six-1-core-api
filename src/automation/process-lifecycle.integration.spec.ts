@@ -27,6 +27,7 @@ function createRecordingEntityManager(
     name: string;
     status: string;
     step_order?: number;
+    step_extensions_json?: unknown;
   }>,
 ): EntityManager & { recorded: RecordedQuery[] } {
   const recorded: RecordedQuery[] = [];
@@ -40,7 +41,17 @@ function createRecordingEntityManager(
         normalized.includes('FROM process_instance_steps') &&
         normalized.includes('ORDER BY step_order')
       ) {
-        return stepRows;
+        return stepRows.map((s) => ({
+          ...s,
+          step_extensions_json: s.step_extensions_json ?? null,
+        }));
+      }
+
+      if (
+        normalized.includes('FROM tasks') &&
+        normalized.includes('step_instance_id IS NOT NULL')
+      ) {
+        return [];
       }
 
       if (
