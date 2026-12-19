@@ -11,6 +11,8 @@ import { ProcessTemplateStepsService } from '../../process_templates/process_tem
 import { ProjectTaskStatusesService } from '../project_task_statuses/project_task_statuses.service';
 import { ConfigLifecycleService } from '../../config_objects/config_lifecycle.service';
 import { ConfigObjectsService } from '../../config_objects/config_objects.service';
+import { ProcessStepWorkCompletionService } from '../../automation/process-step-work-completion.service';
+import { AssignedWorkAccessService } from '../../authorization/assigned-work-access.service';
 import { TaskMetaEntity } from './entities/task_meta.entity';
 import {
   executeSorBoundDynamicListQuery,
@@ -62,6 +64,8 @@ export class TasksService {
     private readonly projectTaskStatusesService: ProjectTaskStatusesService,
     private readonly configLifecycleService: ConfigLifecycleService,
     private readonly configObjectsService: ConfigObjectsService,
+    private readonly processStepWorkCompletion: ProcessStepWorkCompletionService,
+    private readonly assignedWorkAccess: AssignedWorkAccessService,
   ) {}
 
   /**
@@ -102,6 +106,11 @@ export class TasksService {
       filtersDto.page = 1;
     }
 
+    const access = await this.assignedWorkAccess.resolveTaskListAccess(
+      userId,
+      filtersDto,
+    );
+
     const ctx: SorBoundDynamicListContext<TaskEntity> = {
       repository: this.taskRepository,
       configObjectsService: this.configObjectsService,
@@ -125,11 +134,18 @@ export class TasksService {
         const f = filters as FiltersDto;
         if (typeof f.projectId === 'number' && f.projectId > 0) {
           qb.andWhere('t.projectId = :projectId', { projectId: f.projectId });
-          return;
-        }
-        if (typeof f.tenantId === 'number' && f.tenantId > 0) {
+        } else if (typeof f.tenantId === 'number' && f.tenantId > 0) {
           qb.andWhere('t.tenantId = :taskListTenantId', {
             taskListTenantId: f.tenantId,
+          });
+        } else if (access.tenantId != null) {
+          qb.andWhere('t.tenantId = :taskListTenantId', {
+            taskListTenantId: access.tenantId,
+          });
+        }
+        if (access.restrictToAssignee && access.tenantUserId != null) {
+          qb.andWhere('t.primaryAssigneeId = :assignedTenantUserId', {
+            assignedTenantUserId: access.tenantUserId,
           });
         }
       },
@@ -204,6 +220,8 @@ export class TasksService {
       );
     }
 
+    await this.assignedWorkAccess.assertCanAccessTask(userId, task);
+
     return task;
   }
 
@@ -233,6 +251,8 @@ export class TasksService {
       );
     }
 
+    await this.assignedWorkAccess.assertCanAccessTask(userId, task);
+
     if (typeof updateTaskDto.taskStatusId !== 'undefined') {
       await this.configLifecycleService.validateTaskStatusTransition(
         task,
@@ -241,6 +261,20 @@ export class TasksService {
     }
 
     updateTaskDto.updatedBy = userId;
+
+    if (
+      typeof updateTaskDto.taskStatusId !== 'undefined' &&
+      task.stepInstanceId
+    ) {
+      await this.processStepWorkCompletion.completeBoundStepIfTaskDone({
+        taskId: task.taskId,
+        projectId,
+        tenantId: task.tenantId,
+        stepInstanceId: task.stepInstanceId,
+        nextStatusId: updateTaskDto.taskStatusId,
+        actorUserId: userId,
+      });
+    }
 
     return await this.taskRepository.update(id, updateTaskDto);
   }

@@ -37,6 +37,14 @@ SET @role_admin := 2;
 SET @role_manager := 3;
 SET @role_member := 5;
 SET @role_customer := 7;
+SET @role_planner := (
+  SELECT r.`role_id`
+  FROM `roles` r
+  JOIN `role_descriptions` rd ON rd.`role_id` = r.`role_id` AND rd.`language_id` = 1
+  WHERE rd.`name` = 'Planner'
+  LIMIT 1
+);
+SET @role_planner := IFNULL(@role_planner, 133);
 
 -- ---------------------------------------------------------------------------
 -- Users
@@ -124,8 +132,8 @@ INSERT INTO `tenant_user_roles` (`tenant_user_id`, `role_id`, `created_by`, `cre
 SELECT @tu_site, @role_manager, @tu_admin, NOW(6)
 WHERE NOT EXISTS (SELECT 1 FROM `tenant_user_roles` WHERE `tenant_user_id` = @tu_site AND `role_id` = @role_manager);
 INSERT INTO `tenant_user_roles` (`tenant_user_id`, `role_id`, `created_by`, `created_at`)
-SELECT @tu_structure, @role_member, @tu_admin, NOW(6)
-WHERE NOT EXISTS (SELECT 1 FROM `tenant_user_roles` WHERE `tenant_user_id` = @tu_structure AND `role_id` = @role_member);
+SELECT @tu_structure, @role_planner, @tu_admin, NOW(6)
+WHERE NOT EXISTS (SELECT 1 FROM `tenant_user_roles` WHERE `tenant_user_id` = @tu_structure AND `role_id` = @role_planner);
 INSERT INTO `tenant_user_roles` (`tenant_user_id`, `role_id`, `created_by`, `created_at`)
 SELECT @tu_finish, @role_member, @tu_admin, NOW(6)
 WHERE NOT EXISTS (SELECT 1 FROM `tenant_user_roles` WHERE `tenant_user_id` = @tu_finish AND `role_id` = @role_member);

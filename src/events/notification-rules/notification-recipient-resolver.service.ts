@@ -69,9 +69,9 @@ export class NotificationRecipientResolverService {
         );
         break;
       case 'assignee':
-        targets = this.resolveAssigneeTargets(spec, envelope).map((userId) => ({
-          userId,
-        }));
+        targets = (
+          await this.resolveAssigneeUserIds(spec, envelope, tenantId)
+        ).map((userId) => ({ userId }));
         break;
       case 'tenant_role': {
         const userIds = await this.resolveTenantRole(spec, tenantId);
@@ -152,7 +152,50 @@ export class NotificationRecipientResolverService {
     return [];
   }
 
-  private resolveAssigneeTargets(
+  /**
+   * Process step events put `tenant_user_id` in `data.assigneeId` / `assigneeIds`.
+   * Notification rows are keyed by platform `user_id` — map before tenant filter.
+   */
+  private async resolveAssigneeUserIds(
+    spec: AssigneeRecipientSpec,
+    envelope: EventEnvelope,
+    tenantId: number | null,
+  ): Promise<number[]> {
+    const rawIds = this.resolveAssigneeRawIds(spec, envelope);
+    if (rawIds.length === 0) {
+      return [];
+    }
+
+    if (!tenantId) {
+      this.logger.warn(
+        'assignee recipient spec requires envelope tenantId to map tenant_user_id → user_id',
+      );
+      return [];
+    }
+
+    const userIds: number[] = [];
+    for (const rawId of rawIds) {
+      const fromTenantUser = await this.tenantLookup.findUserIdByTenantUserId(
+        tenantId,
+        rawId,
+      );
+      if (fromTenantUser) {
+        userIds.push(fromTenantUser);
+        continue;
+      }
+      // Backward compat: treat value as platform user_id when already a member.
+      const asUserId = await this.tenantLookup.filterUserIdsToTenant(tenantId, [
+        rawId,
+      ]);
+      if (asUserId.length > 0) {
+        userIds.push(rawId);
+      }
+    }
+
+    return [...new Set(userIds)];
+  }
+
+  private resolveAssigneeRawIds(
     spec: AssigneeRecipientSpec,
     envelope: EventEnvelope,
   ): number[] {
@@ -160,6 +203,8 @@ export class NotificationRecipientResolverService {
       return this.resolvePayloadPath(envelope, spec.path);
     }
 
+    // First non-empty path wins; ASSIGNEE_PAYLOAD_PATHS prefers assigneeIds
+    // so multi-assignee steps notify every assignee, not only the primary.
     for (const path of ASSIGNEE_PAYLOAD_PATHS) {
       const ids = this.resolvePayloadPath(envelope, path);
       if (ids.length > 0) {

@@ -6,6 +6,8 @@ import { ProcessTemplateStepsService } from '../../process_templates/process_tem
 import { ProjectTaskStatusesService } from '../project_task_statuses/project_task_statuses.service';
 import { ConfigLifecycleService } from '../../config_objects/config_lifecycle.service';
 import { ConfigObjectsService } from '../../config_objects/config_objects.service';
+import { ProcessStepWorkCompletionService } from '../../automation/process-step-work-completion.service';
+import { AssignedWorkAccessService } from '../../authorization/assigned-work-access.service';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -33,6 +35,21 @@ describe('TasksService', () => {
         {
           provide: ConfigObjectsService,
           useValue: {},
+        },
+        {
+          provide: ProcessStepWorkCompletionService,
+          useValue: { completeBoundStepIfTaskDone: jest.fn() },
+        },
+        {
+          provide: AssignedWorkAccessService,
+          useValue: {
+            resolveTaskListAccess: jest.fn().mockResolvedValue({
+              tenantId: 22,
+              tenantUserId: 23,
+              restrictToAssignee: false,
+            }),
+            assertCanAccessTask: jest.fn().mockResolvedValue(undefined),
+          },
         },
       ],
     }).compile();

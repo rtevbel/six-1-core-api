@@ -1,5 +1,8 @@
 import { SetMetadata } from '@nestjs/common';
-import { REQUIRED_PERMISSIONS_KEY } from './constants';
+import {
+  REQUIRED_ANY_PERMISSIONS_KEY,
+  REQUIRED_PERMISSIONS_KEY,
+} from './constants';
 
 /**
  * RequirePermissions decorator for specifying required permissions on routes.
@@ -33,4 +36,10 @@ import { REQUIRED_PERMISSIONS_KEY } from './constants';
  */
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata(REQUIRED_PERMISSIONS_KEY, permissions);
+
+/**
+ * Require at least one of the listed permissions.
+ */
+export const RequireAnyPermissions = (...permissions: string[]) =>
+  SetMetadata(REQUIRED_ANY_PERMISSIONS_KEY, permissions);
 

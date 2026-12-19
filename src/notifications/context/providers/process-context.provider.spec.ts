@@ -1,11 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import { NOTIFICATION_PUBLIC_BASE_URL_KEY } from '../../common/constants';
-import { ProcessInstanceEntity } from '../../process_instances/entities/process_instance.entity';
-import { ProcessInstanceStepEntity } from '../../process_instances/process_instance_steps/entities/process_instance_step.entity';
-import { createEmptyNotificationContext } from './notification-context.types';
-import { NotificationProcessContextLoader } from './notification-process-context.loader';
-import { ProcessContextProvider } from './providers/process-context.provider';
+import { NOTIFICATION_PUBLIC_BASE_URL_KEY } from '../../../common/constants';
+import { ProcessInstanceEntity } from '../../../process_instances/entities/process_instance.entity';
+import { ProcessInstanceStepEntity } from '../../../process_instances/process_instance_steps/entities/process_instance_step.entity';
+import { createEmptyNotificationContext } from '../notification-context.types';
+import { NotificationProcessContextLoader } from '../notification-process-context.loader';
+import { ProcessContextProvider } from './process-context.provider';
 
 describe('ProcessContextProvider', () => {
   let provider: ProcessContextProvider;
@@ -15,6 +15,7 @@ describe('ProcessContextProvider', () => {
     processLoader = {
       loadProcessInstance: jest.fn(),
       loadStepInstance: jest.fn(),
+      loadBoundTask: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<NotificationProcessContextLoader>;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -86,7 +87,7 @@ describe('ProcessContextProvider', () => {
     expect(context.process.stepName).toBe('Manager approval');
     expect(context.process.templateId).toBe(7);
     expect(context.process.runnerUrl).toBe(
-      'https://app.example.com/process-instances/42/runner',
+      'https://app.example.com/dp-runner/42?step=456',
     );
   });
 });

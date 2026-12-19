@@ -1,5 +1,16 @@
 import { RpcException } from '@nestjs/microservices';
-import type { ProcessTemplateStepExtensionView } from './process-template-step-extension.types';
+import {
+  PROCESS_STEP_COMPLETE_ON,
+  PROCESS_STEP_WORK_SURFACES,
+} from '../../../automation/process-step-execution.util';
+import {
+  findUnknownTaskDefaultKeys,
+  parseStepExtensionsForTaskSeed,
+} from '../../../automation/process-host/task-defaults.util';
+import type {
+  ProcessTemplateStepExtensionView,
+  ProcessTemplateStepTaskDefaults,
+} from './process-template-step-extension.types';
 
 const PERMISSION_KEY_PATTERN = /^[A-Za-z0-9_.]+$/;
 
@@ -127,6 +138,67 @@ export function parseProcessTemplateStepExtension(
         : [...(input.requiredPermissions as string[])];
   }
 
+  if ('seedTask' in input) {
+    if (input.seedTask !== null && typeof input.seedTask !== 'boolean') {
+      throw new RpcException('seedTask must be a boolean.');
+    }
+    extensions.seedTask =
+      input.seedTask === null ? undefined : input.seedTask;
+  }
+
+  if ('taskDefaults' in input) {
+    if (input.taskDefaults === null || input.taskDefaults === undefined) {
+      extensions.taskDefaults = null;
+    } else {
+      assertPlainObject(input.taskDefaults, 'taskDefaults');
+      const unknown = findUnknownTaskDefaultKeys({
+        taskDefaults: input.taskDefaults,
+      });
+      if (unknown.length) {
+        throw new RpcException(
+          `taskDefaults contains unknown keys: ${unknown.join(', ')}`,
+        );
+      }
+      extensions.taskDefaults = parseStepExtensionsForTaskSeed({
+        taskDefaults: input.taskDefaults,
+      }).taskDefaults as ProcessTemplateStepTaskDefaults;
+    }
+  }
+
+  if ('workSurface' in input) {
+    if (input.workSurface === null) {
+      extensions.workSurface = null;
+    } else if (
+      typeof input.workSurface === 'string' &&
+      (PROCESS_STEP_WORK_SURFACES as readonly string[]).includes(
+        input.workSurface,
+      )
+    ) {
+      extensions.workSurface =
+        input.workSurface as ProcessTemplateStepExtensionView['workSurface'];
+    } else {
+      throw new RpcException(
+        'workSurface must be one of dp_runner, planner, task.',
+      );
+    }
+  }
+
+  if ('completeOn' in input) {
+    if (input.completeOn === null) {
+      extensions.completeOn = null;
+    } else if (
+      typeof input.completeOn === 'string' &&
+      (PROCESS_STEP_COMPLETE_ON as readonly string[]).includes(input.completeOn)
+    ) {
+      extensions.completeOn =
+        input.completeOn as ProcessTemplateStepExtensionView['completeOn'];
+    } else {
+      throw new RpcException(
+        'completeOn must be one of manual, planner_commit, bound_task_done.',
+      );
+    }
+  }
+
   return extensions;
 }
 
@@ -182,5 +254,24 @@ export function readStepExtensionView(
         ? (raw.ui as ProcessTemplateStepExtensionView['ui'])
         : null,
     requiredPermissions: requiredPermissions ?? null,
+    seedTask: typeof raw.seedTask === 'boolean' ? raw.seedTask : undefined,
+    taskDefaults:
+      raw.taskDefaults &&
+      typeof raw.taskDefaults === 'object' &&
+      !Array.isArray(raw.taskDefaults)
+        ? (parseStepExtensionsForTaskSeed({
+            taskDefaults: raw.taskDefaults,
+          }).taskDefaults as ProcessTemplateStepTaskDefaults)
+        : null,
+    workSurface:
+      typeof raw.workSurface === 'string' &&
+      (PROCESS_STEP_WORK_SURFACES as readonly string[]).includes(raw.workSurface)
+        ? (raw.workSurface as ProcessTemplateStepExtensionView['workSurface'])
+        : null,
+    completeOn:
+      typeof raw.completeOn === 'string' &&
+      (PROCESS_STEP_COMPLETE_ON as readonly string[]).includes(raw.completeOn)
+        ? (raw.completeOn as ProcessTemplateStepExtensionView['completeOn'])
+        : null,
   };
 }

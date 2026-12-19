@@ -95,10 +95,38 @@ export class ProcessStepAssigneeService {
     );
     await repo.save(rows);
 
+    const primaryAssigneeId = tenantUserIds[0] ?? null;
+    if (primaryAssigneeId) {
+      await this.copyPrimaryAssigneeOntoBoundTask(
+        params.stepInstanceId,
+        primaryAssigneeId,
+        em,
+      );
+    }
+
     return {
       assigneeIds: tenantUserIds,
-      primaryAssigneeId: tenantUserIds[0] ?? null,
+      primaryAssigneeId,
     };
+  }
+
+  /**
+   * When a bound task was seeded before assignees resolved, copy the primary
+   * step assignee onto the task if the task still has no owner.
+   */
+  private async copyPrimaryAssigneeOntoBoundTask(
+    stepInstanceId: number,
+    primaryAssigneeId: number,
+    em: EntityManager,
+  ): Promise<void> {
+    await em.query(
+      `UPDATE tasks
+          SET primary_assignee_id = ?,
+              updated_at = NOW()
+        WHERE step_instance_id = ?
+          AND primary_assignee_id IS NULL`,
+      [primaryAssigneeId, stepInstanceId],
+    );
   }
 
   async loadAssigneesByStepIds(

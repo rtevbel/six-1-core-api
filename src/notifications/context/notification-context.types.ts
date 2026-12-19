@@ -53,6 +53,12 @@ export interface NotificationProcessNamespace {
   stepOrder: number | null;
   status: string | null;
   runnerUrl: string | null;
+  workSurface: string | null;
+  completeOn: string | null;
+  projectId: number | null;
+  taskId: number | null;
+  dueAt: string | null;
+  primaryAssigneeId: number | null;
 }
 
 export interface NotificationWorkflowNamespace {
@@ -81,9 +87,18 @@ export interface NotificationEntityRelationNamespace {
 }
 
 export interface NotificationUrlsNamespace {
+  /** Staff DP Runner Shell deep link (`/dp-runner/{id}?step=`). */
+  dpRunner: string | null;
+  /**
+   * Alias for staff execution deep link — same as {@link dpRunner}
+   * once Shell is live (do not send staff to admin `/processes/:id`).
+   */
   processRunner: string | null;
   project: string | null;
   task: string | null;
+  planner: string | null;
+  /** Work-surface deep link chosen from step `workSurface`. */
+  action: string | null;
   objectInstance: string | null;
   verification: string | null;
   [key: string]: string | null | undefined;
@@ -142,6 +157,12 @@ export function createEmptyNotificationContext(): NotificationContext {
       stepOrder: null,
       status: null,
       runnerUrl: null,
+      workSurface: null,
+      completeOn: null,
+      projectId: null,
+      taskId: null,
+      dueAt: null,
+      primaryAssigneeId: null,
     },
     workflow: {
       subjectType: null,
@@ -160,9 +181,12 @@ export function createEmptyNotificationContext(): NotificationContext {
     },
     payload: {},
     urls: {
+      dpRunner: null,
       processRunner: null,
       project: null,
       task: null,
+      planner: null,
+      action: null,
       objectInstance: null,
       verification: null,
     },

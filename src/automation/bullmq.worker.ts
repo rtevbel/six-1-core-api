@@ -33,6 +33,17 @@ export class AutomationQueueWorker implements OnModuleDestroy {
         }
         return;
       }
+      if (job.name === 'announce-step-ready') {
+        const stepId = Number(job.data?.stepInstanceId ?? 0);
+        if (stepId > 0) {
+          await this.orchestrator.attemptAdvance(stepId, {
+            cause: 'system',
+            correlationId: job.data?.correlationId,
+            emitStepReadyIfAlreadyReady: true,
+          });
+        }
+        return;
+      }
       if (job.name === 'batch-start-process') {
         const data = job.data ?? {};
         await this.lifecycle.batchStartProcess({

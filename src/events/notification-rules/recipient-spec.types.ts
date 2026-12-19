@@ -64,8 +64,14 @@ export const DEFAULT_RECIPIENT_SPEC: EventActorRecipientSpec = {
   type: 'event_actor',
 };
 
-/** Default paths checked for `assignee` spec (process-ready hook). */
+/**
+ * Default paths checked for `assignee` spec (process-ready hook).
+ * Plural lists are preferred so every step assignee is notified when present;
+ * singular primary paths remain as fallback for older envelopes.
+ */
 export const ASSIGNEE_PAYLOAD_PATHS = [
+  'data.assigneeIds',
+  'data.assignee_ids',
   'data.assigneeId',
   'data.assignee_id',
   'data.primaryAssigneeId',

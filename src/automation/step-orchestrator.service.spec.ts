@@ -155,7 +155,11 @@ describe('StepOrchestratorService', () => {
             useValue: {
               provisionBindingsOnStepReady: jest.fn(),
               areMandatoryBindingsValid: jest.fn().mockResolvedValue(true),
+              listBlockingMandatoryBindings: jest.fn().mockResolvedValue([]),
               skipBindingsForStep: jest.fn().mockResolvedValue(undefined),
+              syncProcessContextAfterStepCompleted: jest
+                .fn()
+                .mockResolvedValue(undefined),
             },
           },
           {

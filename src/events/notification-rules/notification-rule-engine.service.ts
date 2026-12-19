@@ -96,6 +96,7 @@ export class NotificationRuleEngineService {
           recipientId,
           eventId,
           envelope.correlationId,
+          rule.channelId,
         );
 
         if (dispatchedInBatch.has(dedupKey)) {
@@ -106,6 +107,7 @@ export class NotificationRuleEngineService {
           recipientId,
           eventId,
           envelope.correlationId,
+          rule.channelId,
         );
         if (isDuplicate) {
           this.logger.debug(

@@ -6,6 +6,12 @@ describe('NotificationRecipientResolverService', () => {
   const tenantLookup = {
     resolveTenantId: jest.fn((id: unknown) => (id ? Number(id) : null)),
     filterUserIdsToTenant: jest.fn(async (_t: number, ids: number[]) => ids),
+    findUserIdByTenantUserId: jest.fn(
+      async (
+        _tenantId: number,
+        tenantUserId: number,
+      ): Promise<number | null> => (tenantUserId === 99 ? 42 : null),
+    ),
     findUserIdsByRoleName: jest.fn(),
     findUserIdsByPermission: jest.fn(),
     findTenantAdminUserIds: jest.fn(),
@@ -43,10 +49,51 @@ describe('NotificationRecipientResolverService', () => {
     ).resolves.toEqual([42]);
   });
 
-  it('resolves assignee from known payload paths', async () => {
+  it('maps assignee tenant_user_id from payload to platform user_id', async () => {
     await expect(
       service.resolve({ type: 'assignee' }, envelope),
-    ).resolves.toEqual([99]);
+    ).resolves.toEqual([42]);
+    expect(tenantLookup.findUserIdByTenantUserId).toHaveBeenCalledWith(5, 99);
+  });
+
+  it('notifies every step assignee when data.assigneeIds is present', async () => {
+    tenantLookup.findUserIdByTenantUserId.mockImplementation(
+      async (
+        _tenantId: number,
+        tenantUserId: number,
+      ): Promise<number | null> => {
+        if (tenantUserId === 20) return 30;
+        if (tenantUserId === 21) return 31;
+        return null;
+      },
+    );
+
+    await expect(
+      service.resolve(
+        { type: 'assignee' },
+        {
+          ...envelope,
+          data: { assigneeId: 20, assigneeIds: [20, 21] },
+        },
+      ),
+    ).resolves.toEqual([30, 31]);
+
+    expect(tenantLookup.findUserIdByTenantUserId).toHaveBeenCalledWith(5, 20);
+    expect(tenantLookup.findUserIdByTenantUserId).toHaveBeenCalledWith(5, 21);
+  });
+
+  it('falls back to platform user_id when assignee is already a tenant member', async () => {
+    tenantLookup.findUserIdByTenantUserId.mockResolvedValueOnce(null);
+    tenantLookup.filterUserIdsToTenant
+      .mockResolvedValueOnce([77])
+      .mockResolvedValueOnce([77]);
+
+    await expect(
+      service.resolve(
+        { type: 'assignee' },
+        { ...envelope, data: { assigneeId: 77 } },
+      ),
+    ).resolves.toEqual([77]);
   });
 
   it('resolves tenant_role by permission', async () => {

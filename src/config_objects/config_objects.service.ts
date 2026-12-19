@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
 import type { Type } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MediaService } from '../storage/media.service';
+import { AssignedWorkAccessService } from '../authorization/assigned-work-access.service';
 import {
   collectMediaPathsFromValue,
   normalizeAttachmentFieldsInPayload,
@@ -398,6 +399,8 @@ export class ConfigObjectsService {
     private readonly stepLocks: ProcessStepLocksService,
     private readonly configService: ConfigService,
     private readonly mediaService: MediaService,
+    @Inject(forwardRef(() => AssignedWorkAccessService))
+    private readonly assignedWorkAccess: AssignedWorkAccessService,
   ) {}
 
   /**
@@ -3810,6 +3813,11 @@ export class ConfigObjectsService {
       status,
     } = params;
     const storedTenantId = resolveStoredTenantId(tenantId);
+    await this.assignedWorkAccess.assertCanUpdateCustomObjectInstance(
+      updatedBy,
+      storedTenantId,
+      configCustomObjectInstanceId,
+    );
 
     const row = await this.customObjectInstanceRepository.findOne({
       where: {

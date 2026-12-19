@@ -63,12 +63,58 @@ describe('ConfigObjectStepExecutor', () => {
       const em = {
         query: jest
           .fn()
+          // revalidateBindingsForStep links (pending|active|failed)
           .mockResolvedValueOnce([])
+          // blocking count
           .mockResolvedValueOnce([{ blocking: 2 }]),
       };
       await expect(
         executor.areMandatoryBindingsValid(em as never, 5),
       ).resolves.toBe(false);
+    });
+
+    it('revalidates pending bindings before counting blockers', async () => {
+      const em = {
+        query: jest
+          .fn()
+          .mockResolvedValueOnce([
+            {
+              core_id: null,
+              config_custom_object_instance_id: 77,
+              object_type: 'project_requirements',
+              tenant_id: 22,
+            },
+          ])
+          .mockResolvedValueOnce([
+            {
+              step_object_instance_id: 10,
+              step_instance_id: 5,
+              config_object_id: 99,
+              binding_id: 11,
+              tenant_id: 22,
+              process_instance_id: 120,
+              object_type: 'project_requirements',
+              completion_rule: { type: 'payload_valid' },
+            },
+          ])
+          .mockResolvedValueOnce([
+            {
+              payload: { business_area: 'nieuwbouw', scope_summary: 'enough text' },
+              status: 'DRAFT',
+            },
+          ])
+          .mockResolvedValueOnce(undefined)
+          .mockResolvedValueOnce([{ blocking: 0 }]),
+      };
+      completenessService.isBindingComplete.mockResolvedValue({ valid: true });
+
+      await expect(
+        executor.areMandatoryBindingsValid(em as never, 5),
+      ).resolves.toBe(true);
+
+      expect(em.query.mock.calls[0][0]).toContain(
+        "'pending', 'active', 'failed'",
+      );
     });
   });
 

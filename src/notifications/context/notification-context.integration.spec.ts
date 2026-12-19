@@ -266,11 +266,14 @@ describe('Notification context integration (NV1.6)', () => {
       expect(context.process.instanceId).toBe(42);
       expect(context.process.stepInstanceId).toBe(456);
       expect(context.process.templateId).toBe(7);
+      expect(context.urls.dpRunner).toBe(
+        'https://app.example.com/dp-runner/42?step=456',
+      );
       expect(context.urls.processRunner).toBe(
-        'https://app.example.com/process-instances/42/runner',
+        'https://app.example.com/dp-runner/42?step=456',
       );
       expect(context.process.runnerUrl).toBe(
-        'https://app.example.com/process-instances/42/runner',
+        'https://app.example.com/dp-runner/42?step=456',
       );
       expect(configObjectsService.resolveObjectInstance).not.toHaveBeenCalled();
     });

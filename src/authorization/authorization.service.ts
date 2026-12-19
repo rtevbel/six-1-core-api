@@ -62,6 +62,23 @@ export class AuthorizationService {
   }
 
   /**
+   * Checks if a user has at least one of the listed permissions.
+   */
+  async hasAnyPermissions(
+    userId: number,
+    permissions: PermissionName[],
+    tenantUserId?: number,
+  ): Promise<boolean> {
+    if (!permissions.length) {
+      return true;
+    }
+    const permissionSet = await this.getPermissionSet(userId, tenantUserId);
+    return permissions.some((permission) =>
+      this.permissionSatisfied(permission, permissionSet),
+    );
+  }
+
+  /**
    * Retrieves all permission names granted to a user.
    *
    * This method queries the database to get all permissions associated with

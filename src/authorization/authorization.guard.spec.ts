@@ -16,9 +16,13 @@ describe('AuthorizationGuard', () => {
 
   const mockAuthorizationService = {
     hasPermissions: jest.fn(),
+    hasAnyPermissions: jest.fn(),
   };
 
   beforeEach(async () => {
+    mockAuthorizationService.hasAnyPermissions.mockImplementation(
+      (...args: unknown[]) => mockAuthorizationService.hasPermissions(...args),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthorizationGuard,

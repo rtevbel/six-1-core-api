@@ -3,6 +3,7 @@ import {
   mergeEmptyOnlyDefaults,
   parseStepExtensionsForTaskSeed,
   resolveContextDefaultValues,
+  resolveTaskDueUtc,
 } from './task-defaults.util';
 
 describe('task-defaults.util', () => {
@@ -28,6 +29,31 @@ describe('task-defaults.util', () => {
       seedTask: true,
       taskDefaults: {},
     });
+  });
+
+  it('keeps dueDate and dueInDays as first-class taskDefaults', () => {
+    const parsed = parseStepExtensionsForTaskSeed({
+      taskDefaults: { dueInDays: 3, dueDate: '2026-12-20T00:00:00.000Z' },
+    });
+    expect(parsed.taskDefaults).toEqual({
+      dueInDays: 3,
+      dueDate: '2026-12-20T00:00:00.000Z',
+    });
+  });
+
+  it('resolves dueDate ahead of dueInDays', () => {
+    expect(
+      resolveTaskDueUtc(
+        { dueDate: '2026-12-20T00:00:00.000Z', dueInDays: 9 },
+        new Date('2026-12-18T00:00:00.000Z'),
+      )?.toISOString(),
+    ).toBe('2026-12-20T00:00:00.000Z');
+    expect(
+      resolveTaskDueUtc(
+        { dueInDays: 2 },
+        new Date('2026-12-18T00:00:00.000Z'),
+      )?.toISOString(),
+    ).toBe('2026-12-20T00:00:00.000Z');
   });
 
   it('finds unknown taskDefaults keys for authoring validation', () => {

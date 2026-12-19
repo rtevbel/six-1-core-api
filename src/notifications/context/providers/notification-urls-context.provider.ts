@@ -12,6 +12,7 @@ import {
   parseOptionalPositiveInt,
 } from '../notification-context-source.util';
 import { buildNotificationPublicUrl, getNotificationPublicBaseUrl } from '../notification-public-url.util';
+import { buildDpRunnerPath } from '../notification-dp-runner-url.util';
 import {
   readVerificationObjectTypeForUrl,
   readVerificationTokenForUrl,
@@ -32,16 +33,26 @@ export class NotificationUrlsContextProvider {
     const projectId =
       parseOptionalPositiveInt(source.payload.projectId) ??
       parseOptionalPositiveInt(source.payload.project_id) ??
+      parseOptionalPositiveInt(context.process.projectId) ??
+      (context.workflow.subjectType === 'project'
+        ? context.workflow.subjectId
+        : null) ??
       (source.entityType === 'project' ? source.entityId : null);
     const taskId =
       parseOptionalPositiveInt(source.payload.taskId) ??
       parseOptionalPositiveInt(source.payload.task_id) ??
+      parseOptionalPositiveInt(context.process.taskId) ??
       (source.entityType === 'task' ? source.entityId : null);
     const processInstanceId =
       refs?.processInstanceId ??
       context.process.instanceId ??
       parseOptionalPositiveInt(source.payload.processInstanceId) ??
       parseOptionalPositiveInt(source.payload.process_instance_id);
+    const stepInstanceId =
+      refs?.stepInstanceId ??
+      context.process.stepInstanceId ??
+      parseOptionalPositiveInt(source.payload.stepInstanceId) ??
+      parseOptionalPositiveInt(source.payload.step_instance_id);
 
     context.urls.project = projectId
       ? buildNotificationPublicUrl(this.configService, `/projects/${projectId}`)
@@ -49,12 +60,22 @@ export class NotificationUrlsContextProvider {
     context.urls.task = taskId
       ? buildNotificationPublicUrl(this.configService, `/tasks/${taskId}`)
       : null;
-    context.urls.processRunner = processInstanceId
+    const dpRunnerUrl = processInstanceId
       ? buildNotificationPublicUrl(
           this.configService,
-          `/process-instances/${processInstanceId}/runner`,
+          buildDpRunnerPath(processInstanceId, stepInstanceId),
         )
       : null;
+    context.urls.dpRunner = dpRunnerUrl;
+    // Staff execution notifications deep-link into Shell (not admin runner).
+    context.urls.processRunner = dpRunnerUrl;
+    context.urls.planner = projectId
+      ? buildNotificationPublicUrl(
+          this.configService,
+          `/planner?projectId=${projectId}`,
+        )
+      : buildNotificationPublicUrl(this.configService, '/planner');
+    context.urls.action = this.resolveActionUrl(context);
 
     const instanceId =
       refs?.configObjectInstanceId ??
@@ -66,6 +87,17 @@ export class NotificationUrlsContextProvider {
           `/object-instances/${instanceId}`,
         )
       : null;
+  }
+
+  private resolveActionUrl(context: NotificationContext): string | null {
+    const workSurface = context.process.workSurface ?? 'dp_runner';
+    if (workSurface === 'planner') {
+      return context.urls.planner ?? context.urls.project ?? context.urls.dpRunner;
+    }
+    if (workSurface === 'task') {
+      return context.urls.task ?? context.urls.project ?? context.urls.dpRunner;
+    }
+    return context.urls.dpRunner;
   }
 
   /**

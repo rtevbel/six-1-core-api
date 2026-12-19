@@ -45,6 +45,7 @@ import { ProcessStepExecutionLogService } from './process-step-execution-log.ser
 import { ProcessStepExecutionLogEntity } from '../process_instances/entities/process_step_execution_log.entity';
 import { ProcessInstanceStepAssigneeEntity } from '../process_instances/process_instance_steps/entities/process_instance_step_assignee.entity';
 import { ProcessStepAssigneeService } from './process-step-assignee.service';
+import { ProcessStepWorkCompletionService } from './process-step-work-completion.service';
 import { NotificationRulesModule } from '../events/notification-rules/notification-rules.module';
 import { ProcessStepAssigneeResolverService } from './process-step-assignee-resolver.service';
 import { ProcessStepExtensionEvaluatorService } from './process-step-extension-evaluator.service';
@@ -106,6 +107,7 @@ import { TenantsModule } from '../tenants/tenants.module';
     ProcessStepActionOrchestrationService,
     ProcessStepExecutionLogService,
     ProcessStepAssigneeService,
+    ProcessStepWorkCompletionService,
     ProcessStepAssigneeResolverService,
     ProcessStepExtensionEvaluatorService,
     ProcessStepFailureService,
@@ -136,6 +138,7 @@ import { TenantsModule } from '../tenants/tenants.module';
     ProcessStepActionExecutorService,
     ProcessStepExecutionLogService,
     ProcessStepAssigneeService,
+    ProcessStepWorkCompletionService,
     ProcessStepExtensionEvaluatorService,
     ProcessStepFailureService,
     ProcessStartRuleEngineService,

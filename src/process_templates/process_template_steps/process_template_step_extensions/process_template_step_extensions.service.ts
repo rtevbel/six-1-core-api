@@ -58,6 +58,10 @@ export class ProcessTemplateStepExtensionsService {
         allowSkip: patch.allowSkip,
         parallelGroupId: patch.parallelGroupId,
         ui: patch.ui,
+        seedTask: patch.seedTask,
+        taskDefaults: patch.taskDefaults,
+        workSurface: patch.workSurface,
+        completeOn: patch.completeOn,
       },
     );
 

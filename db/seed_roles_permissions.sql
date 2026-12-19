@@ -363,6 +363,13 @@ INSERT INTO `roles` (`role_id`, `status_id`, `tenant_id`, `is_tenant_role`, `is_
 INSERT INTO `role_descriptions` (`role_description_id`, `role_id`, `language_id`, `name`, `description`, `created_at`, `updated_at`) VALUES
 (6, 6, 1, 'Viewer', 'Viewer role with read-only access to projects and tasks', NOW(), NOW());
 
+-- Planner Role (schedule and commit plans; no customer verification or task execution)
+INSERT INTO `roles` (`role_id`, `status_id`, `tenant_id`, `is_tenant_role`, `is_tenant_team_role`, `is_customer_role`, `created_at`, `updated_at`) VALUES
+(133, 1, 0, 1, 0, 0, NOW(), NOW());
+
+INSERT INTO `role_descriptions` (`role_description_id`, `role_id`, `language_id`, `name`, `description`, `created_at`, `updated_at`) VALUES
+(133, 133, 1, 'Planner', 'Planner who schedules project work and commits the plan', NOW(), NOW());
+
 -- Customer Role (Customer-specific permissions)
 INSERT INTO `roles` (`role_id`, `status_id`, `tenant_id`, `is_tenant_role`, `is_tenant_team_role`, `is_customer_role`, `created_at`, `updated_at`) VALUES
 (7, 1, 0, 0, 0, 1, NOW(), NOW());
@@ -468,16 +475,14 @@ INSERT INTO `role_permissions` (`role_permission_id`, `role_id`, `permission_id`
 (251, 4, 27, NOW()),
 (312, 4, 26, NOW()), (313, 4, 28, NOW()), (314, 4, 29, NOW()), (315, 4, 30, NOW());
 
--- Member: Create and Read permissions for assigned resources
+-- Member: assigned task execution only
 INSERT INTO `role_permissions` (`role_permission_id`, `role_id`, `permission_id`, `created_at`) VALUES
 -- Projects: Read
 (252, 5, 32, NOW()),
--- Tasks: Create, Read, Update (own tasks)
-(253, 5, 36, NOW()), (254, 5, 37, NOW()), (255, 5, 38, NOW()),
--- Process Templates: Read
-(256, 5, 42, NOW()),
--- Process Instances: Create, Read, Update (own instances)
-(257, 5, 46, NOW()), (258, 5, 47, NOW()), (259, 5, 48, NOW()),
+-- Tasks: Read, Update (own assigned tasks)
+(254, 5, 37, NOW()), (255, 5, 38, NOW()),
+-- Process Instances: Read (bound task forms / runner payload)
+(258, 5, 47, NOW()),
 -- Categories: Read
 (260, 5, 52, NOW()),
 -- Sharing: Read
@@ -488,6 +493,16 @@ INSERT INTO `role_permissions` (`role_permission_id`, `role_id`, `permission_id`
 (264, 5, 82, NOW()),
 -- Tenant Teams: Read
 (316, 5, 27, NOW());
+
+-- Planner: plan projects; cannot confirm customers or complete execution tasks
+INSERT INTO `role_permissions` (`role_permission_id`, `role_id`, `permission_id`, `created_at`) VALUES
+(401, 133, 32, NOW()),
+(402, 133, 37, NOW()),
+(403, 133, 71, NOW()),
+(404, 133, 72, NOW()),
+(405, 133, 73, NOW()),
+(406, 133, 77, NOW()),
+(407, 133, 82, NOW());
 
 -- Viewer: Read-only access
 INSERT INTO `role_permissions` (`role_permission_id`, `role_id`, `permission_id`, `created_at`) VALUES

@@ -20,6 +20,10 @@ export const MICROSERVICE_ISSUE_PUBLIC_ONBOARDING_EMBED_KEY_PATTERN =
 export const MESSAGE_BROKER_PROCESS_PUBLIC_ACCESS_SERVICE_CLIENT_TOKEN =
   'process_public_access_service_token';
 
+/** Fallback published DP-A name when no step is marked `ui.publicEntry`. */
+export const PROCESS_PUBLIC_ACCESS_CUSTOMER_ONBOARDING_TEMPLATE_NAME =
+  'Customer onboarding';
+
 /** Generic confirmation when step ui.confirmationMessage is absent. */
 export const PROCESS_PUBLIC_ACCESS_GENERIC_CONFIRMATION =
   'Thank you — your request has been received. You will be contacted after verification.';

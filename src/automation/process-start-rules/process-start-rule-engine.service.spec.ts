@@ -18,6 +18,9 @@ describe('ProcessStartRuleEngineService', () => {
   const catalog = {
     resolveCanonicalEventName: jest.fn((name: string) => name),
   };
+  const orchestrator = {
+    attemptAdvance: jest.fn().mockResolvedValue(undefined),
+  };
 
   const engine = new ProcessStartRuleEngineService(
     rulesService as never,
@@ -25,6 +28,7 @@ describe('ProcessStartRuleEngineService', () => {
     dedup as never,
     processFlags as never,
     catalog as never,
+    orchestrator as never,
   );
 
   beforeEach(() => {
@@ -75,6 +79,12 @@ describe('ProcessStartRuleEngineService', () => {
       subjectId: 0,
       context: { tenantId: 42 },
       correlationId: 'corr-tenant-42',
+    });
+    expect(orchestrator.attemptAdvance).toHaveBeenCalledWith(901, {
+      cause: 'event',
+      correlationId: 'corr-tenant-42',
+      actorTenantUserId: 3,
+      emitStepReadyIfAlreadyReady: true,
     });
   });
 

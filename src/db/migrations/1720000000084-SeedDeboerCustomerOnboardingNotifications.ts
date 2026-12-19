@@ -1,13 +1,14 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import {
-  DEBOER_ONBOARDING_NOTIFICATION_RULE_SEED,
-  DEBOER_ONBOARDING_NOTIFICATION_TEMPLATE_SEED,
-  DEBOER_STEP1_INTERNAL_ALERT_RULE,
-} from '../../notifications/seed/deboer-customer-onboarding-notification.seed';
+  CUSTOMER_ONBOARDING_NOTIFICATION_RULE_SEED,
+  CUSTOMER_ONBOARDING_NOTIFICATION_TEMPLATE_SEED,
+  CUSTOMER_ONBOARDING_STEP1_INTERNAL_ALERT_RULE,
+} from '../../notifications/seed/customer-onboarding-notification.seed';
+import { PACK_PUBLISH_TENANT_IDENTIFIER } from '../../process_templates/seed/customer-onboarding-pack.constants';
 
 /**
- * Seeds De Boer (deboer-bouw) onboarding / project email templates and tenant-scoped rules.
- * Skips quietly if tenant deboer-bouw is not present yet.
+ * Seeds generic customer-onboarding notification templates and tenant-scoped rules.
+ * Skips quietly if the pack publish tenant is not present yet.
  */
 export class SeedDeboerCustomerOnboardingNotifications1720000000084
   implements MigrationInterface
@@ -16,7 +17,8 @@ export class SeedDeboerCustomerOnboardingNotifications1720000000084
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const tenantRows: Array<{ tenant_id: number }> = await queryRunner.query(
-      `SELECT tenant_id FROM tenants WHERE tenant_indentifier = 'deboer-bouw' LIMIT 1`,
+      `SELECT tenant_id FROM tenants WHERE tenant_indentifier = ? LIMIT 1`,
+      [PACK_PUBLISH_TENANT_IDENTIFIER],
     );
     if (!tenantRows[0]?.tenant_id) {
       return;
@@ -29,7 +31,7 @@ export class SeedDeboerCustomerOnboardingNotifications1720000000084
     );
 
     const templateIdByKey = new Map<string, number>();
-    const allTemplates = DEBOER_ONBOARDING_NOTIFICATION_TEMPLATE_SEED;
+    const allTemplates = CUSTOMER_ONBOARDING_NOTIFICATION_TEMPLATE_SEED;
 
     for (const template of allTemplates) {
       await queryRunner.query(
@@ -68,8 +70,8 @@ export class SeedDeboerCustomerOnboardingNotifications1720000000084
     }
 
     const rules = [
-      ...DEBOER_ONBOARDING_NOTIFICATION_RULE_SEED,
-      DEBOER_STEP1_INTERNAL_ALERT_RULE,
+      ...CUSTOMER_ONBOARDING_NOTIFICATION_RULE_SEED,
+      CUSTOMER_ONBOARDING_STEP1_INTERNAL_ALERT_RULE,
     ];
 
     for (const rule of rules) {

@@ -1,9 +1,10 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { seedDeboerCustomerOnboardingProcesses } from '../../process_templates/seed/deboer-customer-onboarding-processes.seed';
+import { seedCustomerOnboardingProcesses } from '../../process_templates/seed/customer-onboarding-processes.seed';
+import { PACK_PUBLISH_TENANT_IDENTIFIER } from '../../process_templates/seed/customer-onboarding-pack.constants';
 
 /**
- * Seeds De Boer OD pack + DP-A / DP-B + start rule for tenant deboer-bouw.
- * Skips quietly if tenant is not present (apply Emmeloord demo seed first).
+ * Seeds the generic customer-onboarding OD pack, DP-A / DP-B, and start rule.
+ * Publishes to the pack tenant. Skips quietly if that tenant is not present.
  */
 export class SeedDeboerCustomerOnboardingProcesses1720000000085
   implements MigrationInterface
@@ -12,12 +13,13 @@ export class SeedDeboerCustomerOnboardingProcesses1720000000085
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const tenantRows: Array<{ tenant_id: number }> = await queryRunner.query(
-      `SELECT tenant_id FROM tenants WHERE tenant_indentifier = 'deboer-bouw' LIMIT 1`,
+      `SELECT tenant_id FROM tenants WHERE tenant_indentifier = ? LIMIT 1`,
+      [PACK_PUBLISH_TENANT_IDENTIFIER],
     );
     if (!tenantRows[0]?.tenant_id) {
       return;
     }
-    await seedDeboerCustomerOnboardingProcesses(queryRunner);
+    await seedCustomerOnboardingProcesses(queryRunner);
   }
 
   public async down(): Promise<void> {
