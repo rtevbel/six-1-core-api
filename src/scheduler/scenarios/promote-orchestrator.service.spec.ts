@@ -39,6 +39,9 @@ describe('PromoteOrchestratorService', () => {
         resolveProjectIdsForPromote: jest.fn().mockResolvedValue([]),
         completeReadyStepsForPlannerCommit: jest.fn().mockResolvedValue([]),
       } as any,
+      {
+        findTenantUserIdForHumanResource: jest.fn().mockResolvedValue(null),
+      } as any,
     );
 
     try {

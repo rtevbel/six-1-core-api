@@ -27,6 +27,30 @@ describe('reference-list.registry', () => {
     expect(entry?.objectType).toBe('system_status');
   });
 
+  it('resolves planner.assignees as a listPath-backed lookup', () => {
+    const entry = resolveReferenceListToken('planner.assignees');
+    expect(entry).toEqual(
+      expect.objectContaining({
+        token: 'planner.assignees',
+        kind: 'planner',
+        valueKey: 'assigneeKey',
+        labelKey: 'label',
+        listPath: 'tenants/{tenantId}/planner/assignees',
+      }),
+    );
+    expect(
+      resolveReferenceListCatalogLookup({ dataRef: 'planner.assignees' }),
+    ).toEqual(
+      expect.objectContaining({
+        entityKey: '',
+        entry: expect.objectContaining({
+          token: 'planner.assignees',
+          listPath: 'tenants/{tenantId}/planner/assignees',
+        }),
+      }),
+    );
+  });
+
   it('resolves entity-key:customer dynamically', () => {
     const entry = resolveReferenceListToken('entity-key:customer');
     expect(entry?.kind).toBe('entity_key');
@@ -49,6 +73,9 @@ describe('reference-list.registry', () => {
     const catalog = buildReferenceListCatalog();
     expect(catalog.catalogVersion).toBe(1);
     expect(catalog.entries.some((e) => e.token === 'core.roles.list')).toBe(true);
+    expect(catalog.entries.some((e) => e.token === 'planner.assignees')).toBe(
+      true,
+    );
     expect(
       catalog.entries.some((e) => e.token === 'entity-key:tenant_user'),
     ).toBe(true);

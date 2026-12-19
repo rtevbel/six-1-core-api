@@ -145,6 +145,11 @@ export class PlannerTaskUpsertDto {
   resourceId?: number | null;
 
   @IsOptional()
+  @IsInt()
+  @Type(() => Number)
+  teamId?: number | null;
+
+  @IsOptional()
   @IsIn(PLANNING_KINDS)
   planningKind?: ScenarioPlanningKind;
 

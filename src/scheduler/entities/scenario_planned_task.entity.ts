@@ -36,6 +36,14 @@ export class ScenarioPlannedTaskEntity {
   taskId!: number;
 
   @Column({
+    name: 'team_id',
+    type: 'bigint',
+    unsigned: true,
+    nullable: true,
+  })
+  teamId!: number | null;
+
+  @Column({
     name: 'planned_start_utc',
     type: 'datetime',
     precision: 6,

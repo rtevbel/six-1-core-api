@@ -152,6 +152,10 @@ describe('PlannerMutateService', () => {
       })),
     };
 
+    const people = {
+      findHumanResourceIdForTenantUser: jest.fn().mockResolvedValue(null),
+    };
+
     const service = new PlannerMutateService(
       tenantUsers as any,
       requirements as any,
@@ -160,6 +164,7 @@ describe('PlannerMutateService', () => {
       constraints as any,
       taskRepo as any,
       constraintEventRepo as any,
+      people as any,
     );
 
     return {

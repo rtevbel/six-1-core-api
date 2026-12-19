@@ -14,5 +14,8 @@ export const ENTITY_KEY_DATA_REF_PREFIX = 'entity-key:';
 /** Prefix for shared platform reference lists (`core.system_status.list`, …). */
 export const CORE_DATA_REF_PREFIX = 'core.';
 
+/** Prefix for planner Object Runner lookup tokens (`planner.assignees`, …). */
+export const PLANNER_DATA_REF_PREFIX = 'planner.';
+
 /** Resolution hint for gateway/mobile: list options via object runner manifest `api.list`. */
 export const MANIFEST_API_LIST_PATTERN = 'manifest.api.list';

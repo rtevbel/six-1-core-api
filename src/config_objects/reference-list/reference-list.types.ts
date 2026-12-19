@@ -1,6 +1,6 @@
 import type { REFERENCE_LIST_CATALOG_VERSION } from './reference-list.constants';
 
-export type ReferenceListKind = 'core' | 'entity_key';
+export type ReferenceListKind = 'core' | 'entity_key' | 'planner';
 
 /**
  * Describes how clients resolve lookup options for a `dataRef` token.
@@ -11,6 +11,8 @@ export interface ReferenceListCatalogEntry {
   kind: ReferenceListKind;
   objectType: string;
   listPattern: string;
+  /** Gateway HTTP list path when the token is not backed by a runner manifest. */
+  listPath?: string;
   valueKey: string;
   labelKey: string;
   requiredQueryParams?: string[];

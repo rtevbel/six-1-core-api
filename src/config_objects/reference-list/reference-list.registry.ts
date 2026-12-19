@@ -8,6 +8,7 @@ import {
   CORE_DATA_REF_PREFIX,
   ENTITY_KEY_DATA_REF_PREFIX,
   MANIFEST_API_LIST_PATTERN,
+  PLANNER_DATA_REF_PREFIX,
   REFERENCE_LIST_CATALOG_VERSION,
 } from './reference-list.constants';
 import type {
@@ -112,6 +113,20 @@ const DATA_REF_ALIASES: Record<string, string> = {
   'core.system_languages.list': 'core.system_language.list',
 };
 
+/** Planner OD lookups resolved by gateway HTTP list paths, not entity manifests. */
+const PLANNER_REFERENCE_LIST_SEEDS: CoreReferenceSeed[] = [
+  {
+    token: 'planner.assignees',
+    objectType: 'planner_assignee',
+    listPattern: 'tenants/{tenantId}/planner/assignees',
+    listPath: 'tenants/{tenantId}/planner/assignees',
+    valueKey: 'assigneeKey',
+    labelKey: 'label',
+    requiredQueryParams: ['tenantId'],
+    description: 'Tenant people and teams for planner Person or team',
+  },
+];
+
 const CORE_REFERENCE_BY_TOKEN = new Map<string, ReferenceListCatalogEntry>();
 
 for (const seed of CORE_REFERENCE_LIST_SEEDS) {
@@ -122,6 +137,15 @@ for (const seed of CORE_REFERENCE_LIST_SEEDS) {
       : 'core',
   };
   CORE_REFERENCE_BY_TOKEN.set(seed.token, entry);
+}
+
+const PLANNER_REFERENCE_BY_TOKEN = new Map<string, ReferenceListCatalogEntry>();
+
+for (const seed of PLANNER_REFERENCE_LIST_SEEDS) {
+  PLANNER_REFERENCE_BY_TOKEN.set(seed.token, {
+    ...seed,
+    kind: 'planner',
+  });
 }
 
 function normalizeDataRefToken(dataRef: string): string {
@@ -165,6 +189,11 @@ export function resolveReferenceListToken(
     return coreHit;
   }
 
+  const plannerHit = PLANNER_REFERENCE_BY_TOKEN.get(normalized);
+  if (plannerHit) {
+    return plannerHit;
+  }
+
   if (normalized.startsWith(ENTITY_KEY_DATA_REF_PREFIX)) {
     const entityKey = normalized.slice(ENTITY_KEY_DATA_REF_PREFIX.length).trim();
     if (!entityKey) {
@@ -173,7 +202,10 @@ export function resolveReferenceListToken(
     return buildEntityKeyCatalogEntry(entityKey);
   }
 
-  if (normalized.startsWith(CORE_DATA_REF_PREFIX)) {
+  if (
+    normalized.startsWith(CORE_DATA_REF_PREFIX) ||
+    normalized.startsWith(PLANNER_DATA_REF_PREFIX)
+  ) {
     return null;
   }
 
@@ -188,6 +220,10 @@ export function buildReferenceListCatalog(): ReferenceListCatalogView {
   const byToken = new Map<string, ReferenceListCatalogEntry>();
 
   for (const entry of CORE_REFERENCE_BY_TOKEN.values()) {
+    byToken.set(entry.token, entry);
+  }
+
+  for (const entry of PLANNER_REFERENCE_BY_TOKEN.values()) {
     byToken.set(entry.token, entry);
   }
 
@@ -260,7 +296,9 @@ export function resolveReferenceListCatalogLookup(params: {
 
   return {
     catalogVersion: REFERENCE_LIST_CATALOG_VERSION,
-    entityKey: entry.objectType,
+    // listPath-backed tokens must not advertise a missing runner manifest key,
+    // or gateway lookup-options stops before calling listPath.
+    entityKey: entry.listPath ? '' : entry.objectType,
     entry,
   };
 }
@@ -277,7 +315,7 @@ export function assertReferenceListDataRefKnown(
     return entry;
   }
 
-  const message = `Unknown lookup dataRef "${dataRef.trim()}". Use core.*.list or entity-key:{entityKey} for a registered object type.`;
+  const message = `Unknown lookup dataRef "${dataRef.trim()}". Use core.*.list, planner.* catalog tokens, or entity-key:{entityKey} for a registered object type.`;
   if (options.strict) {
     throw new ReferenceListValidationError(message);
   }
