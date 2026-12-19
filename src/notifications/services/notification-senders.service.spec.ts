@@ -55,6 +55,7 @@ describe('EmailNotificationSender', () => {
         host: 'mail.example.com',
         port: 465,
         secure: true,
+        name: 'mail.example.com',
         auth: { user: 'smtp-user', pass: 'smtp-password' },
         tls: { rejectUnauthorized: false },
       }),
@@ -70,6 +71,31 @@ describe('EmailNotificationSender', () => {
       status: 'sent',
       response: '<msg-1@example.com>',
     });
+  });
+
+  it('announces the configured SMTP EHLO hostname', async () => {
+    const namedConfig = {
+      get: jest.fn((key: string) =>
+        key === 'NOTIFICATION_SMTP_NAME' ? 'mail.guoah.com' : configValues[key],
+      ),
+    } as unknown as ConfigService;
+    const sender = new EmailNotificationSender(
+      namedConfig,
+      userService as never,
+    );
+
+    await sender.send({
+      userId: 12,
+      destinationEmail: 'customer@example.com',
+      subject: 'Work ready',
+      message: 'Please complete the assigned task.',
+    } as NotificationEntity);
+
+    expect(createTransport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'mail.guoah.com',
+      }),
+    );
   });
 
   it('fails when SMTP host, port, or from email is missing', async () => {
