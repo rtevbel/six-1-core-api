@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { NotificationEntity } from '../entities/notification.entity';
 import { NotificationSendResult } from '../interfaces/notification-send-result.interface';
 import { UserService } from '../../users/users.service';
@@ -36,7 +38,7 @@ const safeImport = async (moduleName: string): Promise<any | null> => {
  */
 @Injectable()
 export class EmailNotificationSender {
-  private transporter: any | null = null;
+  private transporter: Transporter | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -84,14 +86,6 @@ export class EmailNotificationSender {
       }
 
       if (!this.transporter) {
-        const nodemailer = await safeImport('nodemailer');
-        if (!nodemailer) {
-          return {
-            status: 'failed',
-            response: 'Missing dependency: nodemailer',
-          };
-        }
-
         this.transporter = nodemailer.createTransport({
           host: smtpHost,
           port: smtpPort,
