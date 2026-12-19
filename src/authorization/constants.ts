@@ -8,3 +8,6 @@
  */
 export const REQUIRED_PERMISSIONS_KEY = 'required_permissions';
 
+/** Metadata key for OR permission checks (`@RequireAnyPermissions`). */
+export const REQUIRED_ANY_PERMISSIONS_KEY = 'required_any_permissions';
+

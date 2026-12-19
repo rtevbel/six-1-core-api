@@ -13,6 +13,7 @@ import {
 import { resolveCorrelationId } from '../../events/platform-correlation.util';
 import { buildResolvedProcessStartSubject } from './process-start-rule-subject-resolution.util';
 import { ProcessStartRuleDedupService } from './process-start-rule-dedup.service';
+import { StepOrchestratorService } from '../step-orchestrator.service';
 
 export interface ProcessStartRuleExecutionResult {
   ruleId: number;
@@ -34,6 +35,7 @@ export class ProcessStartRuleEngineService {
     private readonly dedup: ProcessStartRuleDedupService,
     private readonly processFlags: ProcessFeatureFlagsService,
     private readonly catalog: EventCatalogService,
+    private readonly orchestrator: StepOrchestratorService,
   ) {}
 
   isEnabled(): boolean {
@@ -149,6 +151,18 @@ export class ProcessStartRuleEngineService {
         context: resolved.context,
         correlationId,
       });
+
+      // Mirror HTTP / public start: kick the first step so bindings provision and
+      // process_step_ready fires (instantiation inserts step 1 as already-ready
+      // without emitting that event).
+      if (startResult.firstStepInstanceId) {
+        await this.orchestrator.attemptAdvance(startResult.firstStepInstanceId, {
+          cause: 'event',
+          correlationId: startResult.correlationId,
+          actorTenantUserId: createdBy,
+          emitStepReadyIfAlreadyReady: true,
+        });
+      }
 
       this.logger.debug(
         `Rule ${rule.ruleId} started process ${startResult.processInstanceId} for ${envelope.eventName}`,

@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
 import {
+  ensureDefaultProjectTaskStatuses,
   materializeAfterDeferredProjectCreate,
   seedProcessControlledTasks,
 } from './project-process-task-seed';
@@ -54,6 +55,7 @@ describe('project-process-task-seed', () => {
       .mockResolvedValueOnce([
         { step_engine_state: 'pending', task_status_id: 1 },
       ])
+      .mockResolvedValueOnce([{ step_instance_id: 3, tenant_user_id: 32 }])
       .mockResolvedValueOnce(undefined);
 
     await seedProcessControlledTasks({
@@ -77,6 +79,31 @@ describe('project-process-task-seed', () => {
     expect(params[6]).toBe('high');
     expect(params[7]).toBe(8);
     expect(params[10]).toBe('process');
+    expect(params[14]).toBe(32);
+  });
+
+  it('ensureDefaultProjectTaskStatuses reads project_task_status_id from existing rows', async () => {
+    query.mockResolvedValueOnce([
+      { name: 'To Do', project_task_status_id: 11 },
+      { name: 'Ready', project_task_status_id: 12 },
+      { name: 'In Progress', project_task_status_id: 13 },
+      { name: 'Blocked', project_task_status_id: 14 },
+      { name: 'Done', project_task_status_id: 15 },
+    ]);
+
+    const ids = await ensureDefaultProjectTaskStatuses(em, 10, 1, 2);
+
+    expect(String(query.mock.calls[0][0])).toMatch(/project_task_status_id/);
+    expect(String(query.mock.calls[0][0])).not.toMatch(
+      /SELECT name, task_status_id/,
+    );
+    expect(ids).toEqual({
+      'To Do': 11,
+      Ready: 12,
+      'In Progress': 13,
+      Blocked: 14,
+      Done: 15,
+    });
   });
 
   it('materializeAfterDeferredProjectCreate rebinds subject then seeds with provided statuses', async () => {
@@ -136,8 +163,12 @@ describe('project-process-task-seed', () => {
       },
     });
 
-    expect(query).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE process_instances'),
+    const processInstanceUpdate = query.mock.calls.find((c) =>
+      String(c[0]).includes('UPDATE process_instances'),
+    );
+    expect(processInstanceUpdate).toBeDefined();
+    expect(String(processInstanceUpdate?.[0])).not.toMatch(/updated_at/);
+    expect(processInstanceUpdate?.[1]).toEqual(
       expect.arrayContaining(['project', 77, 88]),
     );
     expect(

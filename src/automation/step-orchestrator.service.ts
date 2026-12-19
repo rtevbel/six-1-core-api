@@ -4,6 +4,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 import {
   NO_RECORD_FOUND_MESSAGE,
   PROCESS_INSTANCE_STEP_MISMATCH_MESSAGE,
+  PROCESS_STEP_COMPLETE_ON_MISMATCH_MESSAGE,
   PROCESS_STEP_GATES_NOT_MET_MESSAGE,
   PROCESS_STEP_INVALID_STATE_MESSAGE,
   PROCESS_STEP_INVALID_STATE_SKIP_MESSAGE,
@@ -36,9 +37,20 @@ import { ProcessStepExtensionEvaluatorService } from './process-step-extension-e
 import type { ProcessStepExtensionBindingSummary } from './process-step-extension-evaluator.types';
 import { ProcessFeatureFlagsService } from './config/process-feature-flags.service';
 import { coercePositiveInt } from './process-step-action-envelope.util';
+import {
+  isCompletionCauseAllowed,
+  parseProcessStepExecutionConfig,
+  toExecutionLogCause,
+} from './process-step-execution.util';
 
 type AdvanceOptions = {
-  cause?: 'event' | 'manual' | 'timer' | 'system';
+  cause?:
+    | 'event'
+    | 'manual'
+    | 'timer'
+    | 'system'
+    | 'planner_commit'
+    | 'bound_task_done';
   correlationId?: string;
   actorTenantUserId?: number;
   /** When true, failed preconditions throw RpcException (Runner / explicit complete API). */
@@ -46,6 +58,12 @@ type AdvanceOptions = {
   expectedProcessInstanceId?: number;
   expectedTenantId?: number;
   executionLogMetadata?: Record<string, unknown> | null;
+  /**
+   * When true and the step is already `ready` (e.g. first step inserted ready at
+   * instantiation), emit `process_step_ready` after provisioning so notification
+   * rules / assignee bells fire. Used by event-driven process start rules.
+   */
+  emitStepReadyIfAlreadyReady?: boolean;
 };
 
 type StepRow = {
@@ -172,6 +190,27 @@ export class StepOrchestratorService {
           stepInstanceId: s.step_instance_id,
           correlationId: resolvedOpts.correlationId,
         });
+        if (resolvedOpts.emitStepReadyIfAlreadyReady) {
+          if (this.processFlags.isStepAssigneeSpecEnabled()) {
+            await this.stepAssignees.resolveAndPersistForStep(
+              {
+                stepInstanceId: s.step_instance_id,
+                tenantId: procMeta.tenantId ?? 0,
+                actorTenantUserId: resolvedOpts.actorTenantUserId,
+              },
+              qr.manager,
+            );
+          }
+          this.events.emit(
+            PLATFORM_EVENT_NAMES.PROCESS_STEP_READY,
+            await this.buildProcessStepReadyEventOptions(
+              qr,
+              s,
+              procMeta,
+              resolvedOpts,
+            ),
+          );
+        }
       }
 
       const requirementsMet = await this.checkRequirementsOnly(
@@ -232,6 +271,7 @@ export class StepOrchestratorService {
             stepInstanceId: fresh.step_instance_id,
             processInstanceId: fresh.process_instance_id,
             stepOrder: fresh.step_order,
+            stepName: fresh.name ?? undefined,
             correlationId: resolvedOpts.correlationId,
             cause: resolvedOpts.cause,
             actorTenantUserId: resolvedOpts.actorTenantUserId,
@@ -256,6 +296,7 @@ export class StepOrchestratorService {
             stepInstanceId: fresh.step_instance_id,
             processInstanceId: fresh.process_instance_id,
             stepOrder: fresh.step_order,
+            stepName: fresh.name ?? undefined,
             correlationId: resolvedOpts.correlationId,
             cause: resolvedOpts.cause,
             actorTenantUserId: resolvedOpts.actorTenantUserId,
@@ -453,9 +494,28 @@ export class StepOrchestratorService {
         return await this.rollbackTx(qr);
       }
 
+      const executionConfig = parseProcessStepExecutionConfig(
+        s.step_extensions_json,
+      );
+      if (!isCompletionCauseAllowed(executionConfig.completeOn, opts.cause)) {
+        if (opts.failOnPrecondition) {
+          throw new RpcException({
+            statusCode: 409,
+            message: PROCESS_STEP_COMPLETE_ON_MISMATCH_MESSAGE,
+            errorCode: 'process_step_complete_on_mismatch',
+          });
+        }
+        return await this.rollbackTx(qr);
+      }
+
       if (!(await this.checkStepGates(qr, s.step_instance_id))) {
         if (opts.failOnPrecondition) {
-          throw new RpcException(PROCESS_STEP_GATES_NOT_MET_MESSAGE);
+          throw new RpcException(
+            await this.buildStepGatesNotMetException(
+              qr,
+              s.step_instance_id,
+            ),
+          );
         }
         return await this.rollbackTx(qr);
       }
@@ -486,6 +546,7 @@ export class StepOrchestratorService {
           stepInstanceId: s.step_instance_id,
           processInstanceId: s.process_instance_id,
           stepOrder: s.step_order,
+          stepName: s.name ?? undefined,
           correlationId: resolvedOpts.correlationId,
           cause: resolvedOpts.cause ?? 'manual',
           actorTenantUserId: resolvedOpts.actorTenantUserId,
@@ -573,7 +634,7 @@ export class StepOrchestratorService {
         previousStatus: String(s.status),
         newStatus: 'failed',
         event: 'step_failed',
-        cause: resolvedOpts.cause,
+        cause: toExecutionLogCause(resolvedOpts.cause),
         actorTenantUserId: resolvedOpts.actorTenantUserId,
         correlationId: resolvedOpts.correlationId,
         metadata: resolvedOpts.executionLogMetadata ?? null,
@@ -660,7 +721,7 @@ export class StepOrchestratorService {
         previousStatus: 'failed',
         newStatus: 'ready',
         event: 'step_retry',
-        cause: resolvedOpts.cause,
+        cause: toExecutionLogCause(resolvedOpts.cause),
         actorTenantUserId: resolvedOpts.actorTenantUserId,
         correlationId: resolvedOpts.correlationId,
         metadata: resolvedOpts.executionLogMetadata ?? null,
@@ -760,7 +821,7 @@ export class StepOrchestratorService {
         previousStatus: String(s.status),
         newStatus: 'pending',
         event: 'step_rollback',
-        cause: resolvedOpts.cause,
+        cause: toExecutionLogCause(resolvedOpts.cause),
         actorTenantUserId: resolvedOpts.actorTenantUserId,
         correlationId: resolvedOpts.correlationId,
         metadata: resolvedOpts.executionLogMetadata ?? null,
@@ -964,6 +1025,84 @@ export class StepOrchestratorService {
         stepInstanceId,
       );
     return requirementsOk && bindingsOk;
+  }
+
+  /**
+   * Structured 422 for Runner complete when mandatory requirements/bindings block.
+   * Surfaces binding status + lastError so clients can prompt Save / fix fields.
+   */
+  private async buildStepGatesNotMetException(
+    qr: QueryRunner,
+    stepInstanceId: number,
+  ): Promise<{
+    statusCode: number;
+    message: string;
+    errorCode: string;
+    details: {
+      blockingBindings: Array<{
+        stepObjectInstanceId: number;
+        objectType: string;
+        status: string;
+        lastError: string | null;
+      }>;
+      blockingRequirements: Array<{
+        requirementInstanceId: number;
+        status: string;
+      }>;
+    };
+  }> {
+    const blockingBindings =
+      await this.configObjectExecutor.listBlockingMandatoryBindings(
+        qr.manager,
+        stepInstanceId,
+      );
+    const blockingRequirements = await this.listBlockingMandatoryRequirements(
+      qr,
+      stepInstanceId,
+    );
+
+    const bindingHint = blockingBindings
+      .map((b) => {
+        const err = b.lastError ? `: ${b.lastError}` : '';
+        return `${b.objectType} (${b.status})${err}`;
+      })
+      .join('; ');
+
+    const message =
+      bindingHint.length > 0
+        ? `${PROCESS_STEP_GATES_NOT_MET_MESSAGE} Blocking bindings: ${bindingHint}`
+        : PROCESS_STEP_GATES_NOT_MET_MESSAGE;
+
+    return {
+      statusCode: 422,
+      message,
+      errorCode: 'process_step_gates_not_met',
+      details: {
+        blockingBindings,
+        blockingRequirements,
+      },
+    };
+  }
+
+  private async listBlockingMandatoryRequirements(
+    qr: QueryRunner,
+    stepInstanceId: number,
+  ): Promise<Array<{ requirementInstanceId: number; status: string }>> {
+    const rows: Array<{
+      requirement_instance_id: number;
+      status: string;
+    }> = await qr.manager.query(
+      `SELECT requirement_instance_id, status
+         FROM process_instance_step_requirements
+        WHERE step_instance_id = ?
+          AND is_mandatory = 1
+          AND status <> 'approved'`,
+      [stepInstanceId],
+    );
+    return rows.map((r) => ({
+      requirementInstanceId: Number(r.requirement_instance_id),
+      status: String(r.status),
+    }));
   }
 
   private async checkRequirementsOnly(
@@ -1311,6 +1450,7 @@ export class StepOrchestratorService {
             stepInstanceId: step.step_instance_id,
             processInstanceId: step.process_instance_id,
             stepOrder: step.step_order,
+            stepName: step.name ?? undefined,
             correlationId: opts.correlationId,
             cause: 'system',
             actorTenantUserId: opts.actorTenantUserId,
@@ -1715,7 +1855,7 @@ export class StepOrchestratorService {
       stepName: step.name ?? null,
       previousStatus,
       newStatus: next,
-      cause: opts.cause ?? 'system',
+      cause: toExecutionLogCause(opts.cause ?? 'system'),
       actorTenantUserId: opts.actorTenantUserId,
       correlationId: opts.correlationId,
       metadata: opts.executionLogMetadata ?? null,

@@ -91,7 +91,9 @@ export class ConfigObjectStepExecutor {
   }
 
   /**
-   * Re-evaluates active/failed bindings before step completion gates.
+   * Re-evaluates non-terminal bindings before step completion gates.
+   * Includes `pending` so complete does not depend on the async
+   * CONFIG_OBJECT_INSTANCE_UPDATED → validate path having already run.
    * Covers cases where SoR saves succeeded but domain events were not emitted
    * (e.g. global-scope customer with tenantId 0).
    */
@@ -118,7 +120,7 @@ export class ConfigObjectStepExecutor {
          JOIN process_instances pi ON pi.process_instance_id = s.process_instance_id
          JOIN config_objects co ON co.config_object_id = oi.config_object_id
         WHERE oi.step_instance_id = ?
-          AND oi.status IN ('active', 'failed')`,
+          AND oi.status IN ('pending', 'active', 'failed')`,
       [stepInstanceId],
     );
 
@@ -141,6 +143,53 @@ export class ConfigObjectStepExecutor {
         await this.validateByCustomInstanceIdInTransaction(em, instanceId, 0);
       }
     }
+  }
+
+  /**
+   * Returns mandatory bindings still blocking step completion (after revalidation).
+   */
+  async listBlockingMandatoryBindings(
+    em: EntityManager,
+    stepInstanceId: number,
+  ): Promise<
+    Array<{
+      stepObjectInstanceId: number;
+      objectType: string;
+      status: string;
+      lastError: string | null;
+    }>
+  > {
+    if (!this.isEnabled()) {
+      return [];
+    }
+
+    const rows: Array<{
+      step_object_instance_id: number;
+      object_type: string;
+      status: string;
+      last_error: string | null;
+    }> = await em.query(
+      `SELECT oi.step_object_instance_id,
+              co.object_type,
+              oi.status,
+              oi.last_error
+         FROM process_instance_step_object_instances oi
+         JOIN config_objects co ON co.config_object_id = oi.config_object_id
+         LEFT JOIN process_template_step_object_bindings b
+           ON b.binding_id = oi.binding_id
+        WHERE oi.step_instance_id = ?
+          AND COALESCE(b.is_mandatory, 1) = 1
+          AND oi.status NOT IN ('valid', 'skipped')
+        ORDER BY oi.step_object_instance_id ASC`,
+      [stepInstanceId],
+    );
+
+    return rows.map((row) => ({
+      stepObjectInstanceId: Number(row.step_object_instance_id),
+      objectType: String(row.object_type ?? ''),
+      status: String(row.status ?? ''),
+      lastError: row.last_error != null ? String(row.last_error) : null,
+    }));
   }
 
   /**

@@ -13,6 +13,8 @@ export const TASK_DEFAULTS_ALLOWLIST = [
   'statusControl',
   'primaryAssigneeId',
   'teamId',
+  'dueDate',
+  'dueInDays',
 ] as const;
 
 export type TaskDefaultsAllowlistKey = (typeof TASK_DEFAULTS_ALLOWLIST)[number];
@@ -28,6 +30,10 @@ export interface StepTaskDefaults {
   statusControl?: 'process' | 'hybrid' | 'manual' | string;
   primaryAssigneeId?: number | null;
   teamId?: number | null;
+  /** ISO-8601 due instant copied onto `tasks.finish_constraint_utc`. */
+  dueDate?: string | null;
+  /** Relative due offset in days from seed time. */
+  dueInDays?: number | null;
 }
 
 export interface ParsedStepExtensions {
@@ -100,6 +106,28 @@ export function findUnknownTaskDefaultKeys(
     return [];
   }
   return Object.keys(rawDefaults).filter((k) => !ALLOWLIST_SET.has(k));
+}
+
+/**
+ * Resolves a task due instant from `taskDefaults.dueDate` or `dueInDays`.
+ */
+export function resolveTaskDueUtc(
+  taskDefaults: StepTaskDefaults,
+  now: Date = new Date(),
+): Date | null {
+  if (typeof taskDefaults.dueDate === 'string' && taskDefaults.dueDate.trim()) {
+    const parsed = new Date(taskDefaults.dueDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
+  const dueInDays = Number(taskDefaults.dueInDays);
+  if (Number.isFinite(dueInDays) && dueInDays >= 0) {
+    return new Date(now.getTime() + dueInDays * 24 * 60 * 60 * 1000);
+  }
+
+  return null;
 }
 
 /**

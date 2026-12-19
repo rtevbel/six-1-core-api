@@ -32,17 +32,20 @@ export class NotificationDispatchDedupService {
     userId: number,
     eventId: number,
     correlationId?: string,
+    channelId?: number,
   ): string {
-    return `${userId}:${eventId}:${correlationId ?? ''}`;
+    return `${userId}:${eventId}:${correlationId ?? ''}:${channelId ?? ''}`;
   }
 
   /**
    * Returns true when an unprocessed dispatch already exists within the dedup window.
+   * Scoped by channel so email + system dual-channel rules both fire.
    */
   async hasRecentDispatch(
     userId: number,
     eventId: number,
     correlationId?: string,
+    channelId?: number,
   ): Promise<boolean> {
     const since = new Date(Date.now() - this.windowMs);
     const qb = this.eventLogRepository
@@ -56,6 +59,13 @@ export class NotificationDispatchDedupService {
       qb.andWhere(
         `JSON_UNQUOTE(JSON_EXTRACT(el.payload, '$.correlationId')) = :correlationId`,
         { correlationId },
+      );
+    }
+
+    if (channelId != null) {
+      qb.andWhere(
+        `CAST(JSON_UNQUOTE(JSON_EXTRACT(el.payload, '$.ruleDispatch.channelId')) AS UNSIGNED) = :channelId`,
+        { channelId },
       );
     }
 

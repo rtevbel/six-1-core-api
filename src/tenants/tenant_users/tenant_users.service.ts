@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { Repository, UpdateResult, DeleteResult, In } from 'typeorm';
 
 import {
@@ -72,6 +72,7 @@ export class TenantUsersService {
     private readonly userRoleRepository: Repository<UserRoleEntity>,
     @InjectRepository(TenantTeamEntity)
     private readonly tenantTeamRepository: Repository<TenantTeamEntity>,
+    @Inject(forwardRef(() => ConfigObjectsService))
     private readonly configObjectsService: ConfigObjectsService,
   ) {}
 

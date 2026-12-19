@@ -57,7 +57,8 @@ describe('recipient-spec.types', () => {
     });
   });
 
-  it('exposes default assignee payload paths', () => {
+  it('exposes default assignee payload paths (plural first)', () => {
+    expect(ASSIGNEE_PAYLOAD_PATHS[0]).toBe('data.assigneeIds');
     expect(ASSIGNEE_PAYLOAD_PATHS).toContain('data.assigneeId');
   });
 });

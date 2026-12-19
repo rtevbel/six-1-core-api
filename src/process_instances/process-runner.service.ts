@@ -27,6 +27,8 @@ import type {
   ProcessRunnerStepRequirement,
   ProcessRunnerStepTrigger,
 } from './interfaces/process-runner-payload.interface';
+import { resolveViewerAccess } from './process-runner-viewer-access.util';
+import { resolveRunnerViewerTenantUserId } from './process-runner-viewer-tenant-user.util';
 
 type StepRow = {
   step_instance_id: number;
@@ -130,6 +132,14 @@ export class ProcessRunnerService {
     remainingChildDepth: number,
   ): Promise<ProcessRunnerPayload> {
     const processInstanceId = instance.processInstanceId;
+    const effectiveTenantUserId = resolveRunnerViewerTenantUserId({
+      authenticatedUserId: userId,
+      claimedTenantUserId: tenantUserId,
+      membershipTenantUserId: await this.findMembershipTenantUserId(
+        userId,
+        instance.tenantId,
+      ),
+    });
 
     const steps = await this.loadSteps(processInstanceId);
     await this.healReadyStepObjectBindings(steps);
@@ -180,7 +190,7 @@ export class ProcessRunnerService {
             summary.runner = await this.buildPayloadForInstance(
               userId,
               childInstance,
-              tenantUserId,
+              effectiveTenantUserId,
               remainingChildDepth - 1,
             );
           }
@@ -213,7 +223,7 @@ export class ProcessRunnerService {
         await this.stepPermissions.callerHasRequiredPermissions(
           userId,
           requiredPermissions,
-          tenantUserId,
+          effectiveTenantUserId,
         );
       const childRow = childByParentStep.get(step.step_instance_id);
       const stepRequirements = (
@@ -273,6 +283,7 @@ export class ProcessRunnerService {
           evaluation.autoAdvanceEligible,
           lastFailureByStep.get(step.step_instance_id) ?? null,
           locksByStep.get(step.step_instance_id) ?? null,
+          effectiveTenantUserId,
         ),
       );
     }
@@ -451,6 +462,7 @@ export class ProcessRunnerService {
               oi.core_id,
               oi.status,
               oi.last_error,
+              oi.payload_snapshot,
               co.object_type,
               co.binding_mode
          FROM process_instance_step_object_instances oi
@@ -489,6 +501,10 @@ export class ProcessRunnerService {
         resolutionMode === 'system_table'
       ) {
         binding.resolutionMode = resolutionMode;
+      }
+      const snapshotValues = parsePayloadSnapshot(row.payload_snapshot);
+      if (snapshotValues) {
+        binding.values = snapshotValues;
       }
       const list = map.get(stepId) ?? [];
       list.push(binding);
@@ -659,11 +675,22 @@ export class ProcessRunnerService {
           lockExpiresAt: string;
         }
       | null,
+    tenantUserId?: number,
   ): ProcessRunnerStep {
+    // Binding/requirement gates are enforced at complete-time (422), not here —
+    // otherwise an empty/active binding would flip viewerAccess away from `act`
+    // and hide the form the user needs to fill + save.
     const canComplete =
       callerCanComplete && ['ready', 'in_progress'].includes(step.status);
     const assignees = mapRunnerStepAssignees(assigneeRows);
     const primaryAssigneeId = assignees[0]?.tenantUserId ?? null;
+    const viewerAccess = resolveViewerAccess({
+      isVisible,
+      canComplete,
+      status: step.status,
+      tenantUserId,
+      assignees,
+    });
 
     const mapped: ProcessRunnerStep = {
       stepInstanceId: step.step_instance_id,
@@ -681,6 +708,7 @@ export class ProcessRunnerService {
       requiredPermissions,
       callerCanComplete,
       canComplete,
+      viewerAccess,
       assignees,
       primaryAssigneeId,
       requirements,
@@ -745,6 +773,90 @@ export class ProcessRunnerService {
 
     return map;
   }
+
+  /**
+   * Resolves tenant_user_id for runner mutations / locks when the gateway omits
+   * JWT tenantUserId (e.g. super-admin with ?tenantId= only on GET runner).
+   */
+  async resolveEffectiveTenantUserIdForMutation(
+    userId: number,
+    processInstanceId: number,
+    claimedTenantUserId?: number,
+    claimedTenantId?: number,
+  ): Promise<number | undefined> {
+    let tenantId =
+      typeof claimedTenantId === 'number' &&
+      Number.isInteger(claimedTenantId) &&
+      claimedTenantId > 0
+        ? claimedTenantId
+        : undefined;
+
+    if (tenantId == null) {
+      const instance = await this.processInstanceRepository.findOne({
+        where: { processInstanceId },
+        select: ['tenantId'],
+      });
+      tenantId =
+        instance?.tenantId != null && Number(instance.tenantId) > 0
+          ? Number(instance.tenantId)
+          : undefined;
+    }
+
+    if (tenantId == null) {
+      return resolveRunnerViewerTenantUserId({
+        authenticatedUserId: userId,
+        claimedTenantUserId,
+        membershipTenantUserId: null,
+      });
+    }
+
+    return resolveRunnerViewerTenantUserId({
+      authenticatedUserId: userId,
+      claimedTenantUserId,
+      membershipTenantUserId: await this.findMembershipTenantUserId(
+        userId,
+        tenantId,
+      ),
+    });
+  }
+
+  /**
+   * Looks up tenant_users.tenant_user_id for the authenticated user on the
+   * process tenant. Used so viewerAccess assignee checks are not broken when
+   * the gateway passes JWT userId as tenantUserId.
+   */
+  private async findMembershipTenantUserId(
+    userId: number,
+    tenantId: number,
+  ): Promise<number | null> {
+    if (
+      !Number.isInteger(userId) ||
+      userId < 1 ||
+      !Number.isInteger(tenantId) ||
+      tenantId < 1
+    ) {
+      return null;
+    }
+
+    const rows: Array<{ tenant_user_id: number | string }> =
+      await this.dataSource.query(
+        `SELECT tenant_user_id
+           FROM tenant_users
+          WHERE user_id = ?
+            AND tenant_id = ?
+          LIMIT 1`,
+        [userId, tenantId],
+      );
+
+    const raw = rows[0]?.tenant_user_id;
+    const parsed =
+      typeof raw === 'number'
+        ? raw
+        : typeof raw === 'string' && /^\d+$/.test(raw)
+          ? Number.parseInt(raw, 10)
+          : NaN;
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }
 }
 
 function mapRunnerStepAssignees(
@@ -802,6 +914,18 @@ function parseJsonColumn(value: unknown): Record<string, unknown> {
     }
   }
   return {};
+}
+
+/** Parses binding payload_snapshot into Shell context `values`, or null when empty. */
+function parsePayloadSnapshot(
+  value: unknown,
+): Record<string, unknown> | null {
+  if (value == null || value === '') {
+    return null;
+  }
+  const parsed =
+    typeof value === 'string' ? parseJsonColumn(value) : parseJsonColumn(value);
+  return Object.keys(parsed).length > 0 ? parsed : null;
 }
 
 function toIsoString(value: Date | string | null | undefined): string | null {

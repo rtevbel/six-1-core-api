@@ -7,6 +7,7 @@ import { ProcessFeatureFlagsService } from '../config/process-feature-flags.serv
 import { EventCatalogService } from '../../events/event-catalog.service';
 import { PLATFORM_EVENT_NAMES } from '../../events/constants/platform-event-names.constants';
 import { PROCESS_SUBJECT_TYPE_WORKFLOW } from '../process-subject.constants';
+import { StepOrchestratorService } from '../step-orchestrator.service';
 
 /**
  * D8 — Integration coverage: tenant.created → workflow process instance.
@@ -16,6 +17,7 @@ describe('Process start rules (integration — D8)', () => {
   let rulesService: { findActiveRulesForEvent: jest.Mock };
   let lifecycle: { startProcess: jest.Mock };
   let dedup: { findBlockingActiveProcess: jest.Mock };
+  let orchestrator: { attemptAdvance: jest.Mock };
 
   beforeEach(async () => {
     rulesService = { findActiveRulesForEvent: jest.fn() };
@@ -27,6 +29,7 @@ describe('Process start rules (integration — D8)', () => {
       }),
     };
     dedup = { findBlockingActiveProcess: jest.fn().mockResolvedValue(null) };
+    orchestrator = { attemptAdvance: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -41,6 +44,10 @@ describe('Process start rules (integration — D8)', () => {
         {
           provide: EventCatalogService,
           useValue: { resolveCanonicalEventName: jest.fn((n: string) => n) },
+        },
+        {
+          provide: StepOrchestratorService,
+          useValue: orchestrator,
         },
       ],
     }).compile();

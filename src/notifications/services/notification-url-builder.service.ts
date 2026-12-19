@@ -109,13 +109,31 @@ export class NotificationUrlBuilderService {
   }
 
   /**
-   * Builds a Process Runner URL for a process instance.
+   * Builds a DP Runner Shell URL for a process instance (staff deep link).
    * @param processInstanceId - Process instance ID.
+   * @param stepInstanceId - Optional step to focus.
    */
-  buildProcessRunnerUrl(processInstanceId: number): string | null {
+  buildProcessRunnerUrl(
+    processInstanceId: number,
+    stepInstanceId?: number | null,
+  ): string | null {
+    return this.buildDpRunnerUrl(processInstanceId, stepInstanceId);
+  }
+
+  /**
+   * Builds a DP Runner Shell URL (`/dp-runner/{id}?step=`).
+   */
+  buildDpRunnerUrl(
+    processInstanceId: number,
+    stepInstanceId?: number | null,
+  ): string | null {
     const base = this.getBaseUrl();
     if (!base) return null;
-    return `${base}/process-instances/${processInstanceId}/runner`;
+    const path =
+      stepInstanceId != null && stepInstanceId > 0
+        ? `/dp-runner/${processInstanceId}?step=${stepInstanceId}`
+        : `/dp-runner/${processInstanceId}`;
+    return `${base}${path}`;
   }
 
   /**

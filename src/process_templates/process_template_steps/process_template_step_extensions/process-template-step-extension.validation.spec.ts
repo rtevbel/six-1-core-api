@@ -68,6 +68,57 @@ describe('readStepExtensionView', () => {
       parallelGroupId: null,
       ui: { icon: 'star' },
       requiredPermissions: ['process_templates.read'],
+      seedTask: undefined,
+      taskDefaults: null,
+      workSurface: null,
+      completeOn: null,
     });
+  });
+
+  it('reads workSurface, completeOn, seedTask, and taskDefaults', () => {
+    expect(
+      readStepExtensionView(
+        {
+          seedTask: false,
+          workSurface: 'planner',
+          completeOn: 'planner_commit',
+          taskDefaults: { dueInDays: 2, priority: 'high' },
+        },
+        null,
+      ),
+    ).toEqual(
+      expect.objectContaining({
+        seedTask: false,
+        workSurface: 'planner',
+        completeOn: 'planner_commit',
+        taskDefaults: { dueInDays: 2, priority: 'high' },
+      }),
+    );
+  });
+});
+
+describe('parseProcessTemplateStepExtension execution keys', () => {
+  it('parses workSurface, completeOn, seedTask, and taskDefaults', () => {
+    expect(
+      parseProcessTemplateStepExtension({
+        seedTask: false,
+        workSurface: 'task',
+        completeOn: 'bound_task_done',
+        taskDefaults: { statusControl: 'hybrid', dueInDays: 5 },
+      }),
+    ).toEqual({
+      seedTask: false,
+      workSurface: 'task',
+      completeOn: 'bound_task_done',
+      taskDefaults: { statusControl: 'hybrid', dueInDays: 5 },
+    });
+  });
+
+  it('rejects unknown taskDefaults keys', () => {
+    expect(() =>
+      parseProcessTemplateStepExtension({
+        taskDefaults: { notAField: true },
+      }),
+    ).toThrow();
   });
 });

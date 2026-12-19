@@ -325,7 +325,7 @@ describe('ProcessPublicAccessService', () => {
               stepObjectInstanceId: 10,
               bindingId: 1,
               configObjectId: 77,
-              objectType: 'deboer_customer_intake',
+              objectType: 'customer_intake',
               instanceId: 55,
               resolutionMode: 'standalone',
               status: 'active',

@@ -34,6 +34,7 @@ describe('NotificationContextBuilderService', () => {
     processLoader = {
       loadProcessInstance: jest.fn(),
       loadStepInstance: jest.fn(),
+      loadBoundTask: jest.fn().mockResolvedValue(null),
     } as unknown as jest.Mocked<NotificationProcessContextLoader>;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -255,11 +256,14 @@ describe('NotificationContextBuilderService', () => {
 
     expect(context.process.stepName).toBe('Manager approval');
     expect(context.process.instanceId).toBe(42);
+    expect(context.urls.dpRunner).toBe(
+      'https://app.example.com/dp-runner/42?step=456',
+    );
     expect(context.urls.processRunner).toBe(
-      'https://app.example.com/process-instances/42/runner',
+      'https://app.example.com/dp-runner/42?step=456',
     );
     expect(context.process.runnerUrl).toBe(
-      'https://app.example.com/process-instances/42/runner',
+      'https://app.example.com/dp-runner/42?step=456',
     );
   });
 });

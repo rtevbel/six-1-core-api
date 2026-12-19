@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { RpcException } from '@nestjs/microservices';
 import { ConfigObjectEntity } from './entities/config_object.entity';
 import { ConfigObjectLifecycleEntity } from './entities/config_object_lifecycle.entity';
@@ -129,14 +129,47 @@ export class ConfigLifecycleService {
   }
 
   /**
+   * Published `task` object for this tenant only. Industry/demo packs and other
+   * tenants must not govern SoR task status changes.
+   */
+  private async findPublishedTaskConfigObjectForTenant(
+    tenantId: number,
+  ): Promise<ConfigObjectEntity | null> {
+    if (!Number.isInteger(tenantId) || tenantId < 1) {
+      return null;
+    }
+
+    const publishedSets = await this.templateSetRepository.find({
+      where: {
+        tenantId,
+        status: 'PUBLISHED',
+      },
+    });
+    if (publishedSets.length === 0) {
+      return null;
+    }
+
+    return this.configObjectRepository.findOne({
+      where: {
+        objectType: 'task',
+        status: 'PUBLISHED',
+        configTemplateSetId: In(
+          publishedSets.map((set) => set.configTemplateSetId),
+        ),
+      },
+      order: { configObjectId: 'ASC' },
+    });
+  }
+
+  /**
    * Validates whether a status change for a task is allowed by the configured lifecycle.
    *
    * @param task - Task entity being updated.
    * @param nextStatusId - Next project task status identifier.
    *
-   * Note: This method currently expects that mapping from lifecycle state to
-   * concrete project_task_statuses is handled elsewhere. For now, it only ensures
-   * that when a lifecycle is configured, a transition record exists.
+   * When the task tenant has no published `task` lifecycle, the transition is
+   * allowed. Mapping from project task statuses to engine states is applied
+   * when present.
    */
   async validateTaskStatusTransition(
     task: TaskEntity,
@@ -146,12 +179,9 @@ export class ConfigLifecycleService {
       return;
     }
 
-    const configObject = await this.configObjectRepository.findOne({
-      where: {
-        objectType: 'task',
-        status: 'PUBLISHED',
-      },
-    });
+    const configObject = await this.findPublishedTaskConfigObjectForTenant(
+      Number(task.tenantId),
+    );
 
     if (!configObject) {
       return;

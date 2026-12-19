@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TasksService } from './tasks.service';
 import { TasksController } from './tasks.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,6 +9,8 @@ import { CommentsModule } from './comments/comments.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { MentionsModule } from './mentions/mentions.module';
 import { ConfigObjectsModule } from '../../config_objects/config_objects.module';
+import { AutomationModule } from '../../automation/automation.module';
+import { AssignedWorkAccessModule } from '../../authorization/assigned-work-access.module';
 
 /**
  * TasksModule is responsible for managing tasks.
@@ -28,6 +30,8 @@ import { ConfigObjectsModule } from '../../config_objects/config_objects.module'
     AttachmentsModule,
     MentionsModule,
     ConfigObjectsModule,
+    forwardRef(() => AutomationModule),
+    AssignedWorkAccessModule,
   ],
   // Specifies the controllers that handle incoming requests.
   controllers: [TasksController],

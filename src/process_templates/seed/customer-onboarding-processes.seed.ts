@@ -3,30 +3,38 @@ import { PLATFORM_EVENT_NAMES } from '../../events/constants/platform-event-name
 import { PROCESS_START_RULE_SUBJECT_ID_WORKFLOW_SELF } from '../../process_start_rules/constants';
 import { DEFAULT_COMPLETION_RULE } from '../../automation/process-step-object-binding.constants';
 import {
-  DEBOER_INTAKE_OBJECT_TYPE,
-  DEBOER_REQUIREMENTS_OBJECT_TYPE,
-  seedDeboerCustomerOnboardingOd,
-} from './deboer-customer-onboarding-od.seed';
+  CUSTOMER_ONBOARDING_DP_A_NAME,
+  PACK_PUBLISH_TENANT_IDENTIFIER,
+  PROJECT_SETUP_EXECUTION_DP_B_NAME,
+} from './customer-onboarding-pack.constants';
+import {
+  EXECUTION_WORK_OBJECT_TYPE,
+  HANDOVER_CHECKLIST_OBJECT_TYPE,
+  CUSTOMER_INTAKE_OBJECT_TYPE,
+  PREPARATION_MATERIALS_OBJECT_TYPE,
+  PROJECT_REQUIREMENTS_OBJECT_TYPE,
+  SITE_SURVEY_OBJECT_TYPE,
+  seedCustomerOnboardingOd,
+} from './customer-onboarding-od.seed';
+import { renameLegacyCustomerOnboardingPackIdentifiers } from './customer-onboarding-pack-rename';
+
+export {
+  CUSTOMER_ONBOARDING_DP_A_NAME,
+  PROJECT_SETUP_EXECUTION_DP_B_NAME,
+};
 
 /**
- * De Boer (deboer-bouw) customer onboarding → project DP pack (Phase B).
- *
- * Seeds OD forms first, then DP-A / DP-B + start rule.
- * Prerequisites: tenant `deboer-bouw` (see db/seed_client_deboer_emmeloord_demo_data.sql).
+ * Generic customer onboarding → project DP pack.
+ * Published to {@link PACK_PUBLISH_TENANT_IDENTIFIER}; template names are not client-specific.
  */
 
-/** Published DP-A name for De Boer public/embed start resolution. */
-export const DEBOER_CUSTOMER_ONBOARDING_DP_A_NAME =
-  'De Boer — Customer onboarding';
-export const DEBOER_CUSTOMER_ONBOARDING_DP_B_NAME =
-  'De Boer — Project setup & execution';
-
-const DP_A_NAME = DEBOER_CUSTOMER_ONBOARDING_DP_A_NAME;
-const DP_B_NAME = DEBOER_CUSTOMER_ONBOARDING_DP_B_NAME;
+const DP_A_NAME = CUSTOMER_ONBOARDING_DP_A_NAME;
+const DP_B_NAME = PROJECT_SETUP_EXECUTION_DP_B_NAME;
 const LANGUAGE_ID = 1;
 
 const INTERNAL_SPEC = { type: 'tenant_role', roleName: 'Admin' };
-const PLANNER_SPEC = { type: 'tenant_role', roleName: 'Member' };
+const PLANNER_SPEC = { type: 'tenant_role', roleName: 'Planner' };
+const MEMBER_SPEC = { type: 'tenant_role', roleName: 'Member' };
 
 type BindingMode = 'create_on_enter' | 'use_existing';
 
@@ -37,10 +45,12 @@ interface SeededIds {
   objects: Record<string, number>;
 }
 
-export async function seedDeboerCustomerOnboardingProcesses(
+export async function seedCustomerOnboardingProcesses(
   queryRunner: QueryRunner,
 ): Promise<void> {
-  const od = await seedDeboerCustomerOnboardingOd(queryRunner);
+  await renameLegacyCustomerOnboardingPackIdentifiers(queryRunner);
+
+  const od = await seedCustomerOnboardingOd(queryRunner);
   const ids = await resolveIds(queryRunner, od.objects);
   await seedDpA(queryRunner, ids);
   const dpBId = await seedDpB(queryRunner, ids);
@@ -52,11 +62,12 @@ async function resolveIds(
   odObjects: Record<string, number>,
 ): Promise<SeededIds> {
   const tenantRows: Array<{ tenant_id: number }> = await queryRunner.query(
-    `SELECT tenant_id FROM tenants WHERE tenant_indentifier = 'deboer-bouw' LIMIT 1`,
+    `SELECT tenant_id FROM tenants WHERE tenant_indentifier = ? LIMIT 1`,
+    [PACK_PUBLISH_TENANT_IDENTIFIER],
   );
   if (!tenantRows[0]?.tenant_id) {
     throw new Error(
-      'seedDeboerCustomerOnboardingProcesses: tenant deboer-bouw not found',
+      `seedCustomerOnboardingProcesses: tenant ${PACK_PUBLISH_TENANT_IDENTIFIER} not found`,
     );
   }
   const tenantId = Number(tenantRows[0].tenant_id);
@@ -67,7 +78,7 @@ async function resolveIds(
   );
   if (!tuRows[0]?.tenant_user_id) {
     throw new Error(
-      'seedDeboerCustomerOnboardingProcesses: no tenant_users for deboer-bouw',
+      `seedCustomerOnboardingProcesses: no tenant_users for ${PACK_PUBLISH_TENANT_IDENTIFIER}`,
     );
   }
 
@@ -80,19 +91,23 @@ async function resolveIds(
         `SELECT user_id FROM users ORDER BY user_id ASC LIMIT 1`,
       );
   if (!fallback[0]?.user_id) {
-    throw new Error('seedDeboerCustomerOnboardingProcesses: no users row');
+    throw new Error('seedCustomerOnboardingProcesses: no users row');
   }
 
   const required = [
     'customer',
     'project',
-    DEBOER_INTAKE_OBJECT_TYPE,
-    DEBOER_REQUIREMENTS_OBJECT_TYPE,
+    CUSTOMER_INTAKE_OBJECT_TYPE,
+    PROJECT_REQUIREMENTS_OBJECT_TYPE,
+    SITE_SURVEY_OBJECT_TYPE,
+    PREPARATION_MATERIALS_OBJECT_TYPE,
+    EXECUTION_WORK_OBJECT_TYPE,
+    HANDOVER_CHECKLIST_OBJECT_TYPE,
   ];
   for (const key of required) {
     if (!odObjects[key]) {
       throw new Error(
-        `seedDeboerCustomerOnboardingProcesses: missing OD object ${key}`,
+        `seedCustomerOnboardingProcesses: missing OD object ${key}`,
       );
     }
   }
@@ -400,23 +415,23 @@ async function seedDpA(
     queryRunner,
     ids,
     DP_A_NAME,
-    'Public/invite customer intake for De Boer: details, verification, requirements, then project kickoff event.',
+    'Public/invite customer intake: details, verification, requirements, then project kickoff event.',
   );
 
   const step1 = await insertStep(queryRunner, ids, templateId, {
     order: 1,
     name: 'Your details',
     description:
-      'Tell us who you are and how we can reach you. This starts your request with De Boer bouw & ontwikkeling. You will see confirmation on this page when your submission is received.',
+      'Tell us who you are and how we can reach you. This starts your request. You will see confirmation on this page when your submission is received.',
     assigneeSpec: INTERNAL_SPEC,
     extensions: {
       seedTask: false,
       ui: {
         helpText:
-          'Complete all required fields. De Boer will follow up after verification.',
+          'Complete all required fields. We will follow up after verification.',
         publicEntry: true,
         confirmationMessage:
-          'Thank you — your request has been received. De Boer will contact you after verification.',
+          'Thank you — your request has been received. We will contact you after verification.',
       },
     },
   });
@@ -424,13 +439,13 @@ async function seedDpA(
     queryRunner,
     ids,
     step1,
-    ids.objects[DEBOER_INTAKE_OBJECT_TYPE],
+    ids.objects[CUSTOMER_INTAKE_OBJECT_TYPE],
     'create_on_enter',
   );
 
   const thankYou = await resolveEmailChannelAndTemplate(
     queryRunner,
-    'De Boer — Request received (customer thank-you)',
+    'Request received (customer thank-you)',
   );
   if (thankYou) {
     await insertAction(queryRunner, ids, step1, 'send_notification', {
@@ -447,20 +462,11 @@ async function seedDpA(
     order: 2,
     name: 'Verify & register customer',
     description:
-      'Internal De Boer review: confirm contact details and create or promote the customer record from the intake draft.',
+      'Internal review: confirm contact details and create or promote the customer record from the intake draft. Do not auto-prefill the customer form from Step 1 — staff enter/verify deliberately; intake remains available as prior-step context only.',
     assigneeSpec: INTERNAL_SPEC,
     extensions: {
       seedTask: false,
-      defaultValues: {
-        fromContext: {
-          email: 'context.intake.contact_email',
-          firstName: 'context.intake.contact_first_name',
-          lastName: 'context.intake.contact_last_name',
-          company_name: 'context.intake.company_name',
-          customer_type: 'context.intake.customer_type',
-          primary_phone: 'context.intake.contact_phone',
-        },
-      },
+      // No fromContext/defaultValues: Shell shows Step 1 as prior-step context only.
     },
   });
   await insertBinding(
@@ -495,7 +501,7 @@ async function seedDpA(
     queryRunner,
     ids,
     step3,
-    ids.objects[DEBOER_REQUIREMENTS_OBJECT_TYPE],
+    ids.objects[PROJECT_REQUIREMENTS_OBJECT_TYPE],
     'create_on_enter',
   );
 
@@ -512,7 +518,7 @@ async function seedDpA(
     payloadPaths: {
       customerId: 'context.customerId',
       parentProcessInstanceId: 'processInstanceId',
-      tenantKey: 'deboer-bouw',
+      tenantKey: PACK_PUBLISH_TENANT_IDENTIFIER,
       businessArea: 'context.requirements.business_area',
       serviceType: 'context.requirements.service_type',
       siteAddress: 'context.requirements.site_address',
@@ -544,6 +550,8 @@ async function seedDpB(
     assigneeSpec: INTERNAL_SPEC,
     extensions: {
       seedTask: false,
+      workSurface: 'dp_runner',
+      completeOn: 'manual',
       defaultValues: {
         fromContext: {
           name: 'context.scopeSummary',
@@ -572,72 +580,116 @@ async function seedDpB(
     description:
       'Planner reviews schedule, crew skills, and dependencies before execution work starts.',
     assigneeSpec: PLANNER_SPEC,
-    extensions: { seedTask: false },
+    extensions: {
+      seedTask: false,
+      workSurface: 'planner',
+      completeOn: 'planner_commit',
+    },
   });
 
-  await insertStep(queryRunner, ids, templateId, {
+  const siteSurveyStep = await insertStep(queryRunner, ids, templateId, {
     order: 3,
     name: 'Site survey',
     description:
       'On-site survey and measurements for the agreed nieuwbouw / renovatie scope.',
-    assigneeSpec: PLANNER_SPEC,
+    assigneeSpec: MEMBER_SPEC,
     extensions: {
+      workSurface: 'task',
+      completeOn: 'bound_task_done',
       taskDefaults: {
         priority: 'high',
         estimatedDuration: 4,
         effortHours: 4,
-        statusControl: 'process',
+        dueInDays: 3,
+        statusControl: 'hybrid',
       },
     },
   });
+  await insertBinding(
+    queryRunner,
+    ids,
+    siteSurveyStep,
+    ids.objects[SITE_SURVEY_OBJECT_TYPE],
+    'create_on_enter',
+  );
 
-  await insertStep(queryRunner, ids, templateId, {
+  const preparationStep = await insertStep(queryRunner, ids, templateId, {
     order: 4,
     name: 'Preparation & materials',
     description:
       'Prepare materials, permits, and site logistics (incl. afbouw / installaties coordination as needed).',
-    assigneeSpec: PLANNER_SPEC,
+    assigneeSpec: MEMBER_SPEC,
     extensions: {
+      workSurface: 'task',
+      completeOn: 'bound_task_done',
       taskDefaults: {
         priority: 'medium',
         estimatedDuration: 8,
         effortHours: 8,
-        statusControl: 'process',
+        dueInDays: 7,
+        statusControl: 'hybrid',
       },
     },
   });
+  await insertBinding(
+    queryRunner,
+    ids,
+    preparationStep,
+    ids.objects[PREPARATION_MATERIALS_OBJECT_TYPE],
+    'create_on_enter',
+  );
 
-  await insertStep(queryRunner, ids, templateId, {
+  const executionStep = await insertStep(queryRunner, ids, templateId, {
     order: 5,
     name: 'Execution',
     description:
       'Carry out the contracted construction or renovation work on site.',
-    assigneeSpec: PLANNER_SPEC,
+    assigneeSpec: MEMBER_SPEC,
     extensions: {
+      workSurface: 'task',
+      completeOn: 'bound_task_done',
       taskDefaults: {
         priority: 'high',
         estimatedDuration: 16,
         effortHours: 16,
-        statusControl: 'process',
+        dueInDays: 21,
+        statusControl: 'hybrid',
       },
     },
   });
+  await insertBinding(
+    queryRunner,
+    ids,
+    executionStep,
+    ids.objects[EXECUTION_WORK_OBJECT_TYPE],
+    'create_on_enter',
+  );
 
-  await insertStep(queryRunner, ids, templateId, {
+  const handoverStep = await insertStep(queryRunner, ids, templateId, {
     order: 6,
     name: 'Handover',
     description:
-      'Final inspection, customer handover, and project close-out with De Boer.',
-    assigneeSpec: INTERNAL_SPEC,
+      'Final inspection, customer handover, and project close-out.',
+    assigneeSpec: MEMBER_SPEC,
     extensions: {
+      workSurface: 'task',
+      completeOn: 'bound_task_done',
       taskDefaults: {
         priority: 'medium',
         estimatedDuration: 2,
         effortHours: 2,
-        statusControl: 'process',
+        dueInDays: 28,
+        statusControl: 'hybrid',
       },
     },
   });
+  await insertBinding(
+    queryRunner,
+    ids,
+    handoverStep,
+    ids.objects[HANDOVER_CHECKLIST_OBJECT_TYPE],
+    'create_on_enter',
+  );
 
   return templateId;
 }

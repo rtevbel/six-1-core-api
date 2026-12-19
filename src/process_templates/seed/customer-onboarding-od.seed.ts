@@ -1,16 +1,31 @@
 import { QueryRunner } from 'typeorm';
+import {
+  CUSTOMER_INTAKE_OBJECT_TYPE,
+  CUSTOMER_ONBOARDING_TEMPLATE_SET_KEY,
+  EXECUTION_WORK_OBJECT_TYPE,
+  HANDOVER_CHECKLIST_OBJECT_TYPE,
+  PACK_PUBLISH_TENANT_IDENTIFIER,
+  PREPARATION_MATERIALS_OBJECT_TYPE,
+  PROJECT_REQUIREMENTS_OBJECT_TYPE,
+  SITE_SURVEY_OBJECT_TYPE,
+} from './customer-onboarding-pack.constants';
+import { renameLegacyCustomerOnboardingPackIdentifiers } from './customer-onboarding-pack-rename';
+
+export {
+  CUSTOMER_INTAKE_OBJECT_TYPE,
+  CUSTOMER_ONBOARDING_TEMPLATE_SET_KEY,
+  EXECUTION_WORK_OBJECT_TYPE,
+  HANDOVER_CHECKLIST_OBJECT_TYPE,
+  PACK_PUBLISH_TENANT_IDENTIFIER,
+  PREPARATION_MATERIALS_OBJECT_TYPE,
+  PROJECT_REQUIREMENTS_OBJECT_TYPE,
+  SITE_SURVEY_OBJECT_TYPE,
+};
 
 /**
- * De Boer (deboer-bouw) Object Designer pack for customer onboarding.
- * Tenant-scoped template set with Step 1 intake, Step 3 requirements,
- * and construction-aligned customer/project field overlays + form views.
+ * Generic Object Designer pack for customer onboarding → project execution.
+ * Published to {@link PACK_PUBLISH_TENANT_IDENTIFIER}; identifiers are not client-specific.
  */
-
-export const DEBOER_ONBOARDING_TEMPLATE_SET_KEY = 'deboer_customer_onboarding';
-export const DEBOER_TENANT_IDENTIFIER = 'deboer-bouw';
-
-export const DEBOER_INTAKE_OBJECT_TYPE = 'deboer_customer_intake';
-export const DEBOER_REQUIREMENTS_OBJECT_TYPE = 'deboer_project_requirements';
 
 type SeededOdIds = {
   tenantId: number;
@@ -69,7 +84,7 @@ const INTAKE_FIELDS: FieldDef[] = [
   {
     fieldKey: 'contact_phone',
     label: 'Phone number',
-    description: 'Mobile or landline where De Boer can reach you during business hours.',
+    description: 'Mobile or landline where we can reach you during business hours.',
     fieldType: 'text',
     validation: { type: 'string', minLength: 8, maxLength: 32 },
     defaultValue: '',
@@ -92,7 +107,7 @@ const INTAKE_FIELDS: FieldDef[] = [
   {
     fieldKey: 'customer_type',
     label: 'I am contacting as',
-    description: 'Helps De Boer route your request to the right team.',
+    description: 'Helps us route your request to the right team.',
     fieldType: 'select',
     validation: {
       type: 'string',
@@ -145,7 +160,7 @@ const INTAKE_FIELDS: FieldDef[] = [
   {
     fieldKey: 'business_area',
     label: 'Business area',
-    description: 'Primary De Boer business area for this request.',
+    description: 'Primary business area for this request.',
     fieldType: 'select',
     validation: {
       type: 'string',
@@ -159,7 +174,7 @@ const INTAKE_FIELDS: FieldDef[] = [
   {
     fieldKey: 'service_request',
     label: 'Requested service',
-    description: 'What kind of work do you need from De Boer bouw & ontwikkeling?',
+    description: 'What kind of work do you need?',
     fieldType: 'select',
     validation: {
       type: 'string',
@@ -208,7 +223,7 @@ const INTAKE_FIELDS: FieldDef[] = [
   },
   {
     fieldKey: 'how_heard',
-    label: 'How did you hear about De Boer?',
+    label: 'How did you hear about us?',
     description: 'Optional — helps us improve how customers find us.',
     fieldType: 'select',
     validation: {
@@ -232,7 +247,7 @@ const INTAKE_FIELDS: FieldDef[] = [
     fieldKey: 'consent_contact',
     label: 'I agree to be contacted about this request',
     description:
-      'Required so De Boer may email or call you about verification and next steps for this request.',
+      'Required so we may email or call you about verification and next steps for this request.',
     fieldType: 'boolean',
     validation: { type: 'boolean', const: true },
     defaultValue: false,
@@ -242,11 +257,156 @@ const INTAKE_FIELDS: FieldDef[] = [
   },
 ];
 
+const SITE_SURVEY_FIELDS: FieldDef[] = [
+  {
+    fieldKey: 'site_conditions',
+    label: 'Site conditions',
+    description:
+      'Access, existing structures, ground conditions, and constraints observed on site.',
+    fieldType: 'textarea',
+    validation: { type: 'string', minLength: 3, maxLength: 4000 },
+    defaultValue: '',
+    isRequired: 1,
+    orderIndex: 10,
+    sectionKey: 'survey',
+  },
+  {
+    fieldKey: 'measurements_notes',
+    label: 'Measurements and findings',
+    description: 'Key dimensions, photos references, and survey findings.',
+    fieldType: 'textarea',
+    validation: { type: 'string', minLength: 3, maxLength: 4000 },
+    defaultValue: '',
+    isRequired: 1,
+    orderIndex: 20,
+    sectionKey: 'survey',
+  },
+  {
+    fieldKey: 'survey_complete',
+    label: 'Survey complete',
+    description: 'Confirm the site survey is finished and recorded.',
+    fieldType: 'boolean',
+    validation: { type: 'boolean', const: true },
+    defaultValue: false,
+    isRequired: 1,
+    orderIndex: 30,
+    sectionKey: 'survey',
+  },
+];
+
+const PREPARATION_FIELDS: FieldDef[] = [
+  {
+    fieldKey: 'materials_ready',
+    label: 'Materials ready',
+    description: 'Required materials are ordered or on site for the planned work.',
+    fieldType: 'boolean',
+    validation: { type: 'boolean', const: true },
+    defaultValue: false,
+    isRequired: 1,
+    orderIndex: 10,
+    sectionKey: 'prep',
+  },
+  {
+    fieldKey: 'permits_in_place',
+    label: 'Permits and access confirmed',
+    description: 'Permits, neighbour notices, and site access are in place.',
+    fieldType: 'boolean',
+    validation: { type: 'boolean', const: true },
+    defaultValue: false,
+    isRequired: 1,
+    orderIndex: 20,
+    sectionKey: 'prep',
+  },
+  {
+    fieldKey: 'logistics_notes',
+    label: 'Logistics notes',
+    description: 'Deliveries, crew coordination, and remaining preparation items.',
+    fieldType: 'textarea',
+    validation: { type: 'string', minLength: 3, maxLength: 4000 },
+    defaultValue: '',
+    isRequired: 1,
+    orderIndex: 30,
+    sectionKey: 'prep',
+  },
+];
+
+const EXECUTION_FIELDS: FieldDef[] = [
+  {
+    fieldKey: 'work_completed_notes',
+    label: 'Work completed',
+    description: 'Describe the construction or renovation work completed on site.',
+    fieldType: 'textarea',
+    validation: { type: 'string', minLength: 3, maxLength: 4000 },
+    defaultValue: '',
+    isRequired: 1,
+    orderIndex: 10,
+    sectionKey: 'work',
+  },
+  {
+    fieldKey: 'remaining_issues',
+    label: 'Remaining issues',
+    description: 'Open points, defects, or follow-up needed before handover.',
+    fieldType: 'textarea',
+    validation: { type: 'string', maxLength: 4000 },
+    defaultValue: '',
+    isRequired: 0,
+    orderIndex: 20,
+    sectionKey: 'work',
+  },
+  {
+    fieldKey: 'execution_complete',
+    label: 'Execution complete',
+    description: 'Confirm the contracted execution work is complete.',
+    fieldType: 'boolean',
+    validation: { type: 'boolean', const: true },
+    defaultValue: false,
+    isRequired: 1,
+    orderIndex: 30,
+    sectionKey: 'work',
+  },
+];
+
+const HANDOVER_FIELDS: FieldDef[] = [
+  {
+    fieldKey: 'punch_list_cleared',
+    label: 'Punch list cleared',
+    description: 'Outstanding snag items have been resolved or accepted.',
+    fieldType: 'boolean',
+    validation: { type: 'boolean', const: true },
+    defaultValue: false,
+    isRequired: 1,
+    orderIndex: 10,
+    sectionKey: 'handover',
+  },
+  {
+    fieldKey: 'customer_accepted',
+    label: 'Customer accepted handover',
+    description: 'The customer has accepted the completed work.',
+    fieldType: 'boolean',
+    validation: { type: 'boolean', const: true },
+    defaultValue: false,
+    isRequired: 1,
+    orderIndex: 20,
+    sectionKey: 'handover',
+  },
+  {
+    fieldKey: 'handover_notes',
+    label: 'Handover notes',
+    description: 'Inspection notes, warranties, and customer comments.',
+    fieldType: 'textarea',
+    validation: { type: 'string', minLength: 3, maxLength: 4000 },
+    defaultValue: '',
+    isRequired: 1,
+    orderIndex: 30,
+    sectionKey: 'handover',
+  },
+];
+
 const REQUIREMENTS_FIELDS: FieldDef[] = [
   {
     fieldKey: 'business_area',
     label: 'Confirmed business area',
-    description: 'Confirmed De Boer business area after intake review.',
+    description: 'Confirmed business area after intake review.',
     fieldType: 'select',
     validation: {
       type: 'string',
@@ -418,7 +578,7 @@ const CUSTOMER_META_FIELDS: FieldDef[] = [
   {
     fieldKey: 'primary_phone',
     label: 'Primary phone',
-    description: 'Primary contact phone for De Boer follow-up.',
+    description: 'Primary contact phone for follow-up.',
     fieldType: 'text',
     validation: { type: 'string', maxLength: 32 },
     defaultValue: '',
@@ -479,7 +639,7 @@ const PROJECT_META_FIELDS: FieldDef[] = [
   {
     fieldKey: 'service_type',
     label: 'Service type',
-    description: 'Confirmed De Boer service line for this project.',
+    description: 'Confirmed service line for this project.',
     fieldType: 'select',
     validation: {
       type: 'string',
@@ -513,35 +673,37 @@ const PROJECT_META_FIELDS: FieldDef[] = [
   },
 ];
 
-export async function seedDeboerCustomerOnboardingOd(
+export async function seedCustomerOnboardingOd(
   queryRunner: QueryRunner,
 ): Promise<SeededOdIds> {
+  await renameLegacyCustomerOnboardingPackIdentifiers(queryRunner);
+
   const ids = await resolveBaseIds(queryRunner);
   ids.templateSetId = await ensureTemplateSet(queryRunner, ids);
 
-  ids.objects[DEBOER_INTAKE_OBJECT_TYPE] = await ensureStandaloneObject(
+  ids.objects[CUSTOMER_INTAKE_OBJECT_TYPE] = await ensureStandaloneObject(
     queryRunner,
     ids,
-    DEBOER_INTAKE_OBJECT_TYPE,
+    CUSTOMER_INTAKE_OBJECT_TYPE,
     'Customer intake',
-    'Public Step 1 — your details for De Boer bouw & ontwikkeling',
+    'Public Step 1 — your details',
   );
   await ensureFields(
     queryRunner,
     ids,
-    ids.objects[DEBOER_INTAKE_OBJECT_TYPE],
+    ids.objects[CUSTOMER_INTAKE_OBJECT_TYPE],
     INTAKE_FIELDS,
   );
   await ensureFormView(
     queryRunner,
     ids,
-    ids.objects[DEBOER_INTAKE_OBJECT_TYPE],
-    'deboer_intake_form',
+    ids.objects[CUSTOMER_INTAKE_OBJECT_TYPE],
+    'customer_intake_form',
     'Your details',
-    'Tell De Boer who you are and what you need',
+    'Tell us who you are and what you need',
     [
       {
-        panelKey: 'deboer_intake_contact',
+        panelKey: 'intake_contact',
         title: 'Your contact details',
         orderIndex: 1,
         fields: [
@@ -554,13 +716,13 @@ export async function seedDeboerCustomerOnboardingOd(
         ],
       },
       {
-        panelKey: 'deboer_intake_site',
+        panelKey: 'intake_site',
         title: 'Project location',
         orderIndex: 2,
         fields: ['site_address', 'site_postal_code', 'site_city'],
       },
       {
-        panelKey: 'deboer_intake_request',
+        panelKey: 'intake_request',
         title: 'Your request',
         orderIndex: 3,
         fields: [
@@ -572,7 +734,7 @@ export async function seedDeboerCustomerOnboardingOd(
         ],
       },
       {
-        panelKey: 'deboer_intake_consent',
+        panelKey: 'intake_consent',
         title: 'Consent',
         orderIndex: 4,
         fields: ['consent_contact'],
@@ -580,41 +742,41 @@ export async function seedDeboerCustomerOnboardingOd(
     ],
   );
 
-  ids.objects[DEBOER_REQUIREMENTS_OBJECT_TYPE] = await ensureStandaloneObject(
+  ids.objects[PROJECT_REQUIREMENTS_OBJECT_TYPE] = await ensureStandaloneObject(
     queryRunner,
     ids,
-    DEBOER_REQUIREMENTS_OBJECT_TYPE,
+    PROJECT_REQUIREMENTS_OBJECT_TYPE,
     'Project requirements',
     'Internal requirements confirmation before project setup',
   );
   await ensureFields(
     queryRunner,
     ids,
-    ids.objects[DEBOER_REQUIREMENTS_OBJECT_TYPE],
+    ids.objects[PROJECT_REQUIREMENTS_OBJECT_TYPE],
     REQUIREMENTS_FIELDS,
   );
   await ensureFormView(
     queryRunner,
     ids,
-    ids.objects[DEBOER_REQUIREMENTS_OBJECT_TYPE],
-    'deboer_requirements_form',
+    ids.objects[PROJECT_REQUIREMENTS_OBJECT_TYPE],
+    'project_requirements_form',
     'Requirements',
     'Confirm scope, site, skills, and constraints',
     [
       {
-        panelKey: 'deboer_req_scope',
+        panelKey: 'req_scope',
         title: 'Scope',
         orderIndex: 1,
         fields: ['business_area', 'service_type', 'scope_summary'],
       },
       {
-        panelKey: 'deboer_req_site',
+        panelKey: 'req_site',
         title: 'Site',
         orderIndex: 2,
         fields: ['site_address', 'site_postal_code', 'site_city'],
       },
       {
-        panelKey: 'deboer_req_skills',
+        panelKey: 'req_skills',
         title: 'Skills & planning',
         orderIndex: 3,
         fields: [
@@ -624,7 +786,7 @@ export async function seedDeboerCustomerOnboardingOd(
         ],
       },
       {
-        panelKey: 'deboer_req_compliance',
+        panelKey: 'req_compliance',
         title: 'Compliance',
         orderIndex: 4,
         fields: ['permit_needed', 'access_constraints'],
@@ -638,25 +800,25 @@ export async function seedDeboerCustomerOnboardingOd(
     'customer',
     'customers',
     'Customer',
-    'De Boer customer account',
+    'Customer account',
   );
   await ensureFields(queryRunner, ids, ids.objects.customer, CUSTOMER_META_FIELDS);
   await ensureFormView(
     queryRunner,
     ids,
     ids.objects.customer,
-    'deboer_customer_form',
+    'customer_form',
     'Verify customer',
     'Create or promote the customer record',
     [
       {
-        panelKey: 'deboer_cust_identity',
+        panelKey: 'cust_identity',
         title: 'Identity',
         orderIndex: 1,
         fields: ['email', 'firstName', 'lastName'],
       },
       {
-        panelKey: 'deboer_cust_profile',
+        panelKey: 'cust_profile',
         title: 'Profile',
         orderIndex: 2,
         fields: ['company_name', 'customer_type', 'primary_phone'],
@@ -670,31 +832,31 @@ export async function seedDeboerCustomerOnboardingOd(
     'project',
     'projects',
     'Project',
-    'De Boer construction / renovation project',
+    'Construction / renovation project',
   );
   await ensureFields(queryRunner, ids, ids.objects.project, PROJECT_META_FIELDS);
   await ensureFormView(
     queryRunner,
     ids,
     ids.objects.project,
-    'deboer_project_form',
+    'project_form',
     'Confirm project',
     'Confirm prefilled project details before create',
     [
       {
-        panelKey: 'deboer_proj_core',
+        panelKey: 'proj_core',
         title: 'Project',
         orderIndex: 1,
         fields: ['name', 'description'],
       },
       {
-        panelKey: 'deboer_proj_site',
+        panelKey: 'proj_site',
         title: 'Site',
         orderIndex: 2,
         fields: ['site_address', 'site_postal_code', 'site_city'],
       },
       {
-        panelKey: 'deboer_proj_scope',
+        panelKey: 'proj_scope',
         title: 'Scope',
         orderIndex: 3,
         fields: ['business_area', 'service_type', 'scope_summary'],
@@ -702,7 +864,88 @@ export async function seedDeboerCustomerOnboardingOd(
     ],
   );
 
+  ids.objects[SITE_SURVEY_OBJECT_TYPE] = await seedWorkObject(
+    queryRunner,
+    ids,
+    SITE_SURVEY_OBJECT_TYPE,
+    'Site survey',
+    'On-site survey deliverable before preparation',
+    SITE_SURVEY_FIELDS,
+    'site_survey_form',
+    'Site survey',
+    [{ panelKey: 'survey', title: 'Survey', orderIndex: 1, fields: ['site_conditions', 'measurements_notes', 'survey_complete'] }],
+  );
+  ids.objects[PREPARATION_MATERIALS_OBJECT_TYPE] = await seedWorkObject(
+    queryRunner,
+    ids,
+    PREPARATION_MATERIALS_OBJECT_TYPE,
+    'Preparation and materials',
+    'Preparation deliverable before execution',
+    PREPARATION_FIELDS,
+    'preparation_form',
+    'Preparation',
+    [{ panelKey: 'prep', title: 'Preparation', orderIndex: 1, fields: ['materials_ready', 'permits_in_place', 'logistics_notes'] }],
+  );
+  ids.objects[EXECUTION_WORK_OBJECT_TYPE] = await seedWorkObject(
+    queryRunner,
+    ids,
+    EXECUTION_WORK_OBJECT_TYPE,
+    'Execution work',
+    'Execution deliverable before the task can close',
+    EXECUTION_FIELDS,
+    'execution_form',
+    'Execution',
+    [{ panelKey: 'exec', title: 'Execution', orderIndex: 1, fields: ['work_completed_notes', 'remaining_issues', 'execution_complete'] }],
+  );
+  ids.objects[HANDOVER_CHECKLIST_OBJECT_TYPE] = await seedWorkObject(
+    queryRunner,
+    ids,
+    HANDOVER_CHECKLIST_OBJECT_TYPE,
+    'Handover checklist',
+    'Handover deliverable before project close-out',
+    HANDOVER_FIELDS,
+    'handover_form',
+    'Handover',
+    [{ panelKey: 'handover', title: 'Handover', orderIndex: 1, fields: ['punch_list_cleared', 'customer_accepted', 'handover_notes'] }],
+  );
+
   return ids;
+}
+
+async function seedWorkObject(
+  queryRunner: QueryRunner,
+  ids: SeededOdIds,
+  objectType: string,
+  displayName: string,
+  description: string,
+  fields: FieldDef[],
+  viewKey: string,
+  viewName: string,
+  panels: Array<{
+    panelKey: string;
+    title: string;
+    orderIndex: number;
+    fields: string[];
+  }>,
+): Promise<number> {
+  const objectId = await ensureStandaloneObject(
+    queryRunner,
+    ids,
+    objectType,
+    displayName,
+    description,
+  );
+  await ensureFields(queryRunner, ids, objectId, fields);
+  await ensureFormView(
+    queryRunner,
+    ids,
+    objectId,
+    viewKey,
+    viewName,
+    description,
+    panels,
+  );
+  return objectId;
 }
 
 async function resolveBaseIds(
@@ -713,11 +956,11 @@ async function resolveBaseIds(
 }> {
   const tenantRows: Array<{ tenant_id: number }> = await queryRunner.query(
     `SELECT tenant_id FROM tenants WHERE tenant_indentifier = ? LIMIT 1`,
-    [DEBOER_TENANT_IDENTIFIER],
+    [PACK_PUBLISH_TENANT_IDENTIFIER],
   );
   if (!tenantRows[0]?.tenant_id) {
     throw new Error(
-      `seedDeboerCustomerOnboardingOd: tenant ${DEBOER_TENANT_IDENTIFIER} not found`,
+      `seedCustomerOnboardingOd: tenant ${PACK_PUBLISH_TENANT_IDENTIFIER} not found`,
     );
   }
   const tenantId = Number(tenantRows[0].tenant_id);
@@ -728,7 +971,7 @@ async function resolveBaseIds(
   );
   if (!tuRows[0]?.tenant_user_id) {
     throw new Error(
-      'seedDeboerCustomerOnboardingOd: no tenant_users for deboer-bouw',
+      `seedCustomerOnboardingOd: no tenant_users for ${PACK_PUBLISH_TENANT_IDENTIFIER}`,
     );
   }
 
@@ -758,13 +1001,13 @@ async function ensureTemplateSet(
     `,
     [
       ids.tenantId,
-      DEBOER_ONBOARDING_TEMPLATE_SET_KEY,
-      'De Boer — Customer onboarding OD',
-      'Object Designer pack for De Boer customer intake, requirements, customer, and project forms.',
+      CUSTOMER_ONBOARDING_TEMPLATE_SET_KEY,
+      'Customer onboarding OD',
+      'Object Designer pack for customer intake, requirements, customer, and project forms.',
       ids.creatorTenantUserId,
       ids.creatorTenantUserId,
       ids.tenantId,
-      DEBOER_ONBOARDING_TEMPLATE_SET_KEY,
+      CUSTOMER_ONBOARDING_TEMPLATE_SET_KEY,
     ],
   );
 
@@ -774,10 +1017,10 @@ async function ensureTemplateSet(
       SELECT config_template_set_id FROM config_template_sets
        WHERE tenant_id = ? AND \`key\` = ? LIMIT 1
       `,
-      [ids.tenantId, DEBOER_ONBOARDING_TEMPLATE_SET_KEY],
+      [ids.tenantId, CUSTOMER_ONBOARDING_TEMPLATE_SET_KEY],
     );
   if (!rows[0]?.config_template_set_id) {
-    throw new Error('seedDeboerCustomerOnboardingOd: template set missing');
+    throw new Error('seedCustomerOnboardingOd: template set missing');
   }
   return Number(rows[0].config_template_set_id);
 }
@@ -859,7 +1102,7 @@ async function ensureObject(
   );
   if (!rows[0]?.config_object_id) {
     throw new Error(
-      `seedDeboerCustomerOnboardingOd: missing object ${params.objectType}`,
+      `seedCustomerOnboardingOd: missing object ${params.objectType}`,
     );
   }
 
@@ -1017,7 +1260,7 @@ async function ensureFormView(
     );
   const viewId = Number(viewRows[0]?.config_object_view_id);
   if (!viewId) {
-    throw new Error(`seedDeboerCustomerOnboardingOd: missing view ${viewKey}`);
+    throw new Error(`seedCustomerOnboardingOd: missing view ${viewKey}`);
   }
 
   await queryRunner.query(

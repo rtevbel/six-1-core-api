@@ -10,9 +10,9 @@ import { ProcessInstanceStepEntity } from '../process_instance_steps/entities/pr
 import { ProcessRunnerService } from '../process-runner.service';
 import { StepOrchestratorService } from '../../automation/step-orchestrator.service';
 import { ProcessLifecycleFacade } from '../../automation/process-lifecycle.facade';
-import { DEBOER_CUSTOMER_ONBOARDING_DP_A_NAME } from '../../process_templates/seed/deboer-customer-onboarding-processes.seed';
 import { ProcessPublicAccessTokenEntity } from './entities/process_public_access_token.entity';
 import {
+  PROCESS_PUBLIC_ACCESS_CUSTOMER_ONBOARDING_TEMPLATE_NAME,
   PROCESS_PUBLIC_ACCESS_DEFAULT_TTL_HOURS,
   PROCESS_PUBLIC_ACCESS_GENERIC_CONFIRMATION,
   PROCESS_PUBLIC_ACCESS_MAX_TTL_HOURS,
@@ -1000,7 +1000,7 @@ export class ProcessPublicAccessService {
 
   /**
    * Prefer a published tenant template whose Step 1 has ui.publicEntry;
-   * fall back to De Boer DP-A name for the pilot pack.
+   * fall back to the generic Customer onboarding template name.
    */
   private async resolvePublicOnboardingTemplateId(
     tenantId: number,
@@ -1038,7 +1038,7 @@ export class ProcessPublicAccessService {
            AND d.name = ?
          LIMIT 1
         `,
-        [tenantId, DEBOER_CUSTOMER_ONBOARDING_DP_A_NAME],
+        [tenantId, PROCESS_PUBLIC_ACCESS_CUSTOMER_ONBOARDING_TEMPLATE_NAME],
       );
     if (byName[0]?.process_template_id) {
       return Number(byName[0].process_template_id);

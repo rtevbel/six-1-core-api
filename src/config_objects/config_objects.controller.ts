@@ -183,7 +183,10 @@ import {
   RuntimeCacheInvalidationResult,
   RuntimeRelationActionValidationResult,
 } from './interfaces/runtime-manifest.interface';
-import { RequirePermissions } from '../authorization/authorization.decorator';
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from '../authorization/authorization.decorator';
 import {
   CreateLifecycleDto,
   CreateLifecycleTransitionDto,
@@ -845,7 +848,7 @@ export class ConfigObjectsController {
    * Updates a standalone custom object instance.
    */
   @MessagePattern(MICROSERVICE_UPDATE_CUSTOM_OBJECT_INSTANCE_PATTERN)
-  @RequirePermissions('config.manage')
+  @RequireAnyPermissions('config.manage', 'tasks.update')
   @UsePipes(AppRpcValidationPipe)
   async updateCustomObjectInstance(
     @Payload('userId', ParseIntPipe) userId: number,
@@ -854,7 +857,7 @@ export class ConfigObjectsController {
     return this.configObjectsService.updateCustomObjectInstance({
       tenantId: dto.tenantId,
       configCustomObjectInstanceId: dto.configCustomObjectInstanceId,
-      updatedBy: dto.updatedBy ?? userId,
+      updatedBy: userId,
       tenantUserId: dto.tenantUserId,
       payload: dto.payload,
       status: dto.status,

@@ -115,8 +115,15 @@ export const NOTIFICATION_NAMESPACE_MANIFEST: NotificationVariableCatalogEntry[]
     },
     // URLs
     {
+      key: 'urls.dpRunner',
+      label: 'DP Runner Shell URL',
+      path: 'urls.dpRunner',
+      type: 'url',
+      group: 'URLs',
+    },
+    {
       key: 'urls.processRunner',
-      label: 'Process runner URL',
+      label: 'Process runner URL (Shell deep link)',
       path: 'urls.processRunner',
       type: 'url',
       group: 'URLs',
@@ -134,6 +141,22 @@ export const NOTIFICATION_NAMESPACE_MANIFEST: NotificationVariableCatalogEntry[]
       path: 'urls.task',
       type: 'url',
       group: 'URLs',
+    },
+    {
+      key: 'urls.planner',
+      label: 'Planner URL',
+      path: 'urls.planner',
+      type: 'url',
+      group: 'URLs',
+    },
+    {
+      key: 'urls.action',
+      label: 'Configured work-surface URL',
+      path: 'urls.action',
+      type: 'url',
+      group: 'URLs',
+      description:
+        'Deep link chosen from the step workSurface (DP Runner, Planner, or task).',
     },
     {
       key: 'urls.objectInstance',
@@ -171,6 +194,20 @@ export const NOTIFICATION_NAMESPACE_MANIFEST: NotificationVariableCatalogEntry[]
       label: 'Runner URL (process)',
       path: 'process.runnerUrl',
       type: 'url',
+      group: 'Process',
+    },
+    {
+      key: 'process.dueAt',
+      label: 'Step / task due at',
+      path: 'process.dueAt',
+      type: 'date',
+      group: 'Process',
+    },
+    {
+      key: 'process.workSurface',
+      label: 'Configured work surface',
+      path: 'process.workSurface',
+      type: 'string',
       group: 'Process',
     },
     // Workflow

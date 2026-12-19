@@ -16,7 +16,7 @@ import { PROCESS_PUBLIC_ACCESS_MAX_TTL_HOURS } from '../constants';
  * Prefer signed embedKey + CAPTCHA at gateway; tenantKey alone is not auth.
  */
 export class StartPublicOnboardingDto {
-  /** tenants.tenant_indentifier, e.g. deboer-bouw */
+  /** tenants.tenant_indentifier for the published onboarding pack */
   @IsString()
   @MinLength(2)
   @MaxLength(128)

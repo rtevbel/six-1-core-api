@@ -17,6 +17,8 @@ export interface ProcessTemplateStepTaskDefaults {
   statusControl?: 'process' | 'hybrid' | 'manual' | string;
   primaryAssigneeId?: number | null;
   teamId?: number | null;
+  dueDate?: string | null;
+  dueInDays?: number | null;
 }
 
 /**
@@ -34,6 +36,10 @@ export interface ProcessTemplateStepExtensionView {
   seedTask?: boolean;
   /** Field defaults for process-controlled tasks created from this step. */
   taskDefaults?: ProcessTemplateStepTaskDefaults | null;
+  /** Staff surface that should own this step: DP Runner, Planner, or bound task. */
+  workSurface?: 'dp_runner' | 'planner' | 'task' | null;
+  /** What completes this step when it is not a DP Runner submit. */
+  completeOn?: 'manual' | 'planner_commit' | 'bound_task_done' | null;
 }
 
 export interface ProcessTemplateStepExtensionResponse {

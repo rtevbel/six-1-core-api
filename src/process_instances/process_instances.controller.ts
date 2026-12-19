@@ -352,14 +352,22 @@ export class ProcessInstancesController {
     stepInstanceId: number;
     status: 'completed';
   }> {
+    const tenantUserId =
+      await this.processRunnerService.resolveEffectiveTenantUserIdForMutation(
+        userId,
+        dto.processInstanceId,
+        dto.tenantUserId,
+        dto.tenantId,
+      );
+
     await this.stepPermissions.assertCallerCanCompleteStep(
       userId,
       dto.stepInstanceId,
-      dto.tenantUserId,
+      tenantUserId,
     );
     await this.stepLocks.assertCanMutateStep({
       stepInstanceId: dto.stepInstanceId,
-      tenantUserId: dto.tenantUserId,
+      tenantUserId,
     });
 
     await this.orchestrator.markCompleted(dto.stepInstanceId, {
@@ -393,14 +401,22 @@ export class ProcessInstancesController {
     stepInstanceId: number;
     status: 'skipped';
   }> {
+    const tenantUserId =
+      await this.processRunnerService.resolveEffectiveTenantUserIdForMutation(
+        userId,
+        dto.processInstanceId,
+        dto.tenantUserId,
+        dto.tenantId,
+      );
+
     await this.stepPermissions.assertCallerCanCompleteStep(
       userId,
       dto.stepInstanceId,
-      dto.tenantUserId,
+      tenantUserId,
     );
     await this.stepLocks.assertCanMutateStep({
       stepInstanceId: dto.stepInstanceId,
-      tenantUserId: dto.tenantUserId,
+      tenantUserId,
     });
 
     await this.orchestrator.markSkipped(dto.stepInstanceId, {
@@ -426,10 +442,18 @@ export class ProcessInstancesController {
     @Payload('userId', ParseIntPipe) userId: number,
     @Payload('data') dto: RetryProcessInstanceStepDto,
   ): Promise<{ processInstanceId: number; stepInstanceId: number; status: 'ready' }> {
+    const tenantUserId =
+      await this.processRunnerService.resolveEffectiveTenantUserIdForMutation(
+        userId,
+        dto.processInstanceId,
+        dto.tenantUserId,
+        dto.tenantId,
+      );
+
     await this.stepPermissions.assertCallerCanCompleteStep(
       userId,
       dto.stepInstanceId,
-      dto.tenantUserId,
+      tenantUserId,
     );
 
     await this.orchestrator.retry(dto.stepInstanceId, {
@@ -455,10 +479,18 @@ export class ProcessInstancesController {
     @Payload('userId', ParseIntPipe) userId: number,
     @Payload('data') dto: RollbackProcessInstanceStepDto,
   ): Promise<{ processInstanceId: number; stepInstanceId: number; status: 'pending' }> {
+    const tenantUserId =
+      await this.processRunnerService.resolveEffectiveTenantUserIdForMutation(
+        userId,
+        dto.processInstanceId,
+        dto.tenantUserId,
+        dto.tenantId,
+      );
+
     await this.stepPermissions.assertCallerCanCompleteStep(
       userId,
       dto.stepInstanceId,
-      dto.tenantUserId,
+      tenantUserId,
     );
 
     await this.orchestrator.rollback(dto.stepInstanceId, {

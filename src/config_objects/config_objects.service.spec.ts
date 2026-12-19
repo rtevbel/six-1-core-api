@@ -33,6 +33,7 @@ import { ConfigService } from '@nestjs/config';
 import { ProcessStepLocksService } from '../process_instances/process_step_locks/process-step-locks.service';
 import { PLATFORM_EVENT_NAMES } from '../events/constants/platform-event-names.constants';
 import { MediaService } from '../storage/media.service';
+import { AssignedWorkAccessService } from '../authorization/assigned-work-access.service';
 
 describe('ConfigObjectsService', () => {
   let service: ConfigObjectsService;
@@ -203,6 +204,14 @@ describe('ConfigObjectsService', () => {
           useValue: {
             deleteRemovedPaths: jest.fn().mockResolvedValue(undefined),
             deletePaths: jest.fn().mockResolvedValue({ deleted: [] }),
+          },
+        },
+        {
+          provide: AssignedWorkAccessService,
+          useValue: {
+            assertCanUpdateCustomObjectInstance: jest
+              .fn()
+              .mockResolvedValue(undefined),
           },
         },
       ],

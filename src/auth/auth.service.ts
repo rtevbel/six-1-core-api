@@ -336,17 +336,24 @@ export class AuthService {
     isTenantUser: boolean;
     tenantId?: number;
   }> {
+    // Login JWT currently carries userId only; resolve active tenant membership
+    // so company members receive tenant_user_roles on /auth/profile.
+    const resolvedTenantUserId = await this.resolveTenantUserId(
+      userId,
+      tenantUserId,
+    );
+
     // Get user roles with role names
     const userRoles = await this.userRoleRepository.find({
       where: { userId },
       relations: ['role', 'role.descriptions'],
     });
 
-    // Get tenant user roles with role names if tenantUserId is provided
+    // Get tenant user roles with role names if a tenant membership is known
     let tenantUserRoles: TenantUserRoleEntity[] = [];
-    if (tenantUserId) {
+    if (resolvedTenantUserId) {
       tenantUserRoles = await this.tenantUserRoleRepository.find({
-        where: { tenantUserId },
+        where: { tenantUserId: resolvedTenantUserId },
         relations: ['role', 'role.descriptions'],
       });
     }
@@ -375,41 +382,31 @@ export class AuthService {
     // Get permissions using AuthorizationService
     // We need to access the private method, so we'll use a workaround
     // or make it public. For now, let's create a query similar to the one in AuthorizationService
-    const permissions = await this.getUserPermissions(userId, tenantUserId);
+    const permissions = await this.getUserPermissions(
+      userId,
+      resolvedTenantUserId,
+    );
 
     // Check if the user is a tenant user and get tenant ID
-    // If tenantUserId is provided, query by tenantUserId to get tenantId
-    // Otherwise, check if there's any tenant_user record for this userId
     let isTenantUser = false;
     let tenantId: number | undefined = undefined;
 
-    if (tenantUserId) {
-      // If tenantUserId is provided, query by tenantUserId to get tenantId
+    if (resolvedTenantUserId) {
       const tenantUser = await this.tenantUsersRepository.findOne({
-        where: { tenantUserId },
+        where: { tenantUserId: resolvedTenantUserId },
       });
       if (tenantUser) {
         isTenantUser = true;
         tenantId = tenantUser.tenantId;
       }
     } else {
-      // Owner of a tenant (tenants.user_id)
+      // Owner of a tenant (tenants.user_id) with no tenant_users row
       const tenant = await this.tenantRepository.findOne({
         where: { userId },
       });
       if (tenant) {
         isTenantUser = true;
         tenantId = tenant.tenantId;
-      } else {
-        // Company member (not owner): first active tenant_users membership
-        const membership = await this.tenantUsersRepository.findOne({
-          where: { userId, statusId: 1 },
-          order: { tenantUserId: 'ASC' },
-        });
-        if (membership) {
-          isTenantUser = true;
-          tenantId = membership.tenantId;
-        }
       }
     }
 
@@ -444,7 +441,7 @@ export class AuthService {
         'rp',
         'rp.permission_id = pd.permission_id',
       )
-      .innerJoin('user_roles', 'ur', 'ur.role_id = rp.role_id')
+      .leftJoin('user_roles', 'ur', 'ur.role_id = rp.role_id')
       .leftJoin('tenant_user_roles', 'tur', 'tur.role_id = rp.role_id')
       .where('pd.language_id = :languageId', { languageId: 1 })
       .andWhere(
@@ -454,11 +451,39 @@ export class AuthService {
             where.orWhere('tur.tenant_user_id = :tenantUserId', {
               tenantUserId,
             });
+          } else {
+            where.orWhere(
+              `tur.tenant_user_id IN (
+                SELECT tu.tenant_user_id FROM tenant_users tu WHERE tu.user_id = :tuUserId
+              )`,
+              { tuUserId: userId },
+            );
           }
         }),
       );
 
     const rows = await qb.getRawMany<{ name: string }>();
     return new Set(rows.map((row) => row.name));
+  }
+
+  /**
+   * Resolves tenant membership for profile/permission queries.
+   * JWT login currently omits tenantUserId, so company members must be
+   * looked up from tenant_users when the caller does not pass it.
+   */
+  private async resolveTenantUserId(
+    userId: number,
+    tenantUserId?: number,
+  ): Promise<number | undefined> {
+    if (tenantUserId) {
+      return tenantUserId;
+    }
+
+    const membership = await this.tenantUsersRepository.findOne({
+      where: { userId, statusId: 1 },
+      order: { tenantUserId: 'ASC' },
+    });
+
+    return membership?.tenantUserId;
   }
 }

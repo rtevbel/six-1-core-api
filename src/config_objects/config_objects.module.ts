@@ -40,6 +40,7 @@ import { ConfigObjectsController } from './config_objects.controller';
 import { EventsModule } from '../events/events.module';
 import { ProcessStepLocksModule } from '../process_instances/process_step_locks/process-step-locks.module';
 import { StorageModule } from '../storage/storage.module';
+import { AssignedWorkAccessModule } from '../authorization/assigned-work-access.module';
 
 /**
  * ConfigObjectsModule wires together the configurable object metadata layer.
@@ -56,6 +57,7 @@ import { StorageModule } from '../storage/storage.module';
     forwardRef(() => EventsModule),
     ProcessStepLocksModule,
     StorageModule,
+    forwardRef(() => AssignedWorkAccessModule),
     TypeOrmModule.forFeature([
       ConfigTemplateSetEntity,
       ConfigObjectEntity,

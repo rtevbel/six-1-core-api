@@ -7,6 +7,8 @@ import { ProcessInstanceEntity } from './entities/process_instance.entity';
 import { ProcessStepPermissionService } from './process-step-permission.service';
 import { ProcessStepAssigneeService } from '../automation/process-step-assignee.service';
 import { ProcessStepExtensionEvaluatorService } from '../automation/process-step-extension-evaluator.service';
+import { ProcessStepLocksService } from './process_step_locks/process-step-locks.service';
+import { ConfigObjectStepExecutor } from '../automation/config-object-step-executor.service';
 import type { ProcessRunnerPayload } from './interfaces/process-runner-payload.interface';
 
 describe('ProcessRunnerService', () => {
@@ -183,6 +185,10 @@ describe('ProcessRunnerService', () => {
             config_custom_object_instance_id: 77,
             status: 'active',
             last_error: null,
+            payload_snapshot: {
+              contact_first_name: 'Piet',
+              contact_email: 'piet@example.com',
+            },
             object_type: 'invoice_submission',
           },
         ];
@@ -210,6 +216,10 @@ describe('ProcessRunnerService', () => {
       }
 
       if (n.includes('FROM process_step_execution_log')) {
+        return [];
+      }
+
+      if (n.includes('FROM tenant_users')) {
         return [];
       }
 
@@ -270,6 +280,19 @@ describe('ProcessRunnerService', () => {
           useValue: {
             evaluate: evaluateExtensions,
             isEnabled: isRunnerV2Enabled,
+          },
+        },
+        {
+          provide: ProcessStepLocksService,
+          useValue: {
+            loadLocksForStepIds: jest.fn().mockResolvedValue(new Map()),
+          },
+        },
+        {
+          provide: ConfigObjectStepExecutor,
+          useValue: {
+            isEnabled: jest.fn().mockReturnValue(false),
+            provisionBindingsOnStepReady: jest.fn(),
           },
         },
       ],
@@ -342,6 +365,7 @@ describe('ProcessRunnerService', () => {
       requiredPermissions: ['process_templates.manage'],
       callerCanComplete: true,
       canComplete: true,
+      viewerAccess: 'act',
       primaryAssigneeId: 42,
       assignees: [
         { tenantUserId: 42, assignmentOrder: 0, isPrimary: true },
@@ -380,6 +404,10 @@ describe('ProcessRunnerService', () => {
       instanceId: 77,
       status: 'active',
       schemaRef: 'invoice_submission',
+      values: {
+        contact_first_name: 'Piet',
+        contact_email: 'piet@example.com',
+      },
     });
 
     assertRunnerPayloadContract(payload);
@@ -421,6 +449,37 @@ describe('ProcessRunnerService', () => {
     expect(findOne).toHaveBeenCalledWith({
       where: { processInstanceId: 500, tenantId: 2 },
     });
+  });
+
+  it('sets viewerAccess hidden for non-assignee on an assigned ready step', async () => {
+    const payload = await service.buildPayload(2, 500, undefined, 99);
+    expect(payload.steps[0].canComplete).toBe(true);
+    expect(payload.steps[0].viewerAccess).toBe('hidden');
+  });
+
+  it('maps viewerAccess act when gateway passed userId as tenantUserId but membership matches assignee', async () => {
+    const previousQuery = query.getMockImplementation();
+    query.mockImplementation(async (sql: string, params?: unknown[]) => {
+      const n = sql.replace(/\s+/g, ' ').trim();
+      if (n.includes('FROM tenant_users')) {
+        expect(params).toEqual([30, 1]);
+        return [{ tenant_user_id: 42 }];
+      }
+      if (previousQuery) {
+        return previousQuery(sql, params);
+      }
+      return [];
+    });
+
+    // Simulate GW resolveProcessInstanceTenantUserId falling back to userId.
+    const payload = await service.buildPayload(30, 500, undefined, 30);
+
+    expect(payload.steps[0].viewerAccess).toBe('act');
+    expect(callerHasRequiredPermissions).toHaveBeenCalledWith(
+      30,
+      ['process_templates.manage'],
+      42,
+    );
   });
 
   it('populates v2 extension fields when runner v2 is enabled', async () => {
@@ -559,6 +618,7 @@ function assertRunnerPayloadContract(payload: ProcessRunnerPayload): void {
     expect(Array.isArray(step.requiredPermissions)).toBe(true);
     expect(typeof step.callerCanComplete).toBe('boolean');
     expect(typeof step.canComplete).toBe('boolean');
+    expect(['act', 'context', 'hidden']).toContain(step.viewerAccess);
     expect(Array.isArray(step.assignees)).toBe(true);
     expect(Array.isArray(step.requirements)).toBe(true);
     expect(Array.isArray(step.triggers)).toBe(true);

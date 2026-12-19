@@ -1,7 +1,10 @@
 import type { EntityManager } from 'typeorm';
 import { PROCESS_SUBJECT_TYPE_PROJECT } from '../process-subject.constants';
 import { generateTaskIdentifierFromName } from './task-identifier.util';
-import { parseStepExtensionsForTaskSeed } from './task-defaults.util';
+import {
+  parseStepExtensionsForTaskSeed,
+  resolveTaskDueUtc,
+} from './task-defaults.util';
 
 export interface SeedProcessControlledTasksParams {
   entityManager: EntityManager;
@@ -62,9 +65,9 @@ export async function ensureDefaultProjectTaskStatuses(
   tenantId: number,
   createdBy: number,
 ): Promise<Record<string, number>> {
-  const existing: Array<{ name: string; task_status_id: number }> =
+  const existing: Array<{ name: string; project_task_status_id: number }> =
     await em.query(
-      `SELECT name, task_status_id
+      `SELECT name, project_task_status_id
          FROM project_task_statuses
         WHERE project_id = ?`,
       [projectId],
@@ -72,7 +75,7 @@ export async function ensureDefaultProjectTaskStatuses(
 
   const statusIdByName: Record<string, number> = {};
   for (const row of existing) {
-    statusIdByName[row.name] = Number(row.task_status_id);
+    statusIdByName[row.name] = Number(row.project_task_status_id);
   }
 
   const defaults = [
@@ -162,6 +165,11 @@ export async function seedProcessControlledTasks(
     statusIdByEngineState.set(r.step_engine_state, r.task_status_id);
   }
 
+  const assigneeByStepId = await loadPrimaryAssigneesByStepId(
+    em,
+    instanceSteps.map((s) => Number(s.step_instance_id)),
+  );
+
   const placeholders: string[] = [];
   const values: unknown[] = [];
 
@@ -205,10 +213,10 @@ export async function seedProcessControlledTasks(
       taskDefaults.effortHours ?? null,
       taskDefaults.schedulingMode ?? 'manual',
       taskDefaults.defaultShiftHours ?? 4,
-      taskDefaults.primaryAssigneeId ?? null,
+      taskDefaults.primaryAssigneeId ?? assigneeByStepId.get(stepId) ?? null,
       taskDefaults.teamId ?? null,
       null,
-      null,
+      resolveTaskDueUtc(taskDefaults),
       params.createdBy,
       params.createdBy,
     );
@@ -224,6 +232,36 @@ export async function seedProcessControlledTasks(
      VALUES ${placeholders.join(',')}`,
     values,
   );
+}
+
+async function loadPrimaryAssigneesByStepId(
+  em: EntityManager,
+  stepInstanceIds: number[],
+): Promise<Map<number, number>> {
+  const map = new Map<number, number>();
+  if (!stepInstanceIds.length) {
+    return map;
+  }
+
+  const rows: Array<{
+    step_instance_id: number;
+    tenant_user_id: number;
+  }> = await em.query(
+    `SELECT step_instance_id, tenant_user_id
+       FROM process_instance_step_assignees
+      WHERE step_instance_id IN (${stepInstanceIds.map(() => '?').join(',')})
+      ORDER BY assignment_order ASC, instance_step_assignee_id ASC`,
+    stepInstanceIds,
+  );
+
+  for (const row of rows) {
+    const stepId = Number(row.step_instance_id);
+    if (!map.has(stepId)) {
+      map.set(stepId, Number(row.tenant_user_id));
+    }
+  }
+
+  return map;
 }
 
 /**
@@ -252,8 +290,7 @@ export async function materializeAfterDeferredProjectCreate(params: {
   await em.query(
     `UPDATE process_instances
         SET subject_type = ?,
-            subject_id = ?,
-            updated_at = NOW()
+            subject_id = ?
       WHERE process_instance_id = ?`,
     [PROCESS_SUBJECT_TYPE_PROJECT, projectId, params.processInstanceId],
   );

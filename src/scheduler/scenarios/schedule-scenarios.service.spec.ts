@@ -606,6 +606,10 @@ describe('PromoteOrchestratorService definitive_only', () => {
       tenantUsers as any,
       {} as any,
       {} as any,
+      {
+        resolveProjectIdsForPromote: jest.fn().mockResolvedValue([]),
+        completeReadyStepsForPlannerCommit: jest.fn().mockResolvedValue([]),
+      } as any,
     );
 
     try {
@@ -653,6 +657,10 @@ describe('PromoteOrchestratorService definitive_only', () => {
       tenantUsers as any,
       {} as any,
       {} as any,
+      {
+        resolveProjectIdsForPromote: jest.fn().mockResolvedValue([]),
+        completeReadyStepsForPlannerCommit: jest.fn().mockResolvedValue([]),
+      } as any,
     );
 
     await expect(

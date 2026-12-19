@@ -7,7 +7,10 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthorizationService } from './authorization.service';
-import { REQUIRED_PERMISSIONS_KEY } from './constants';
+import {
+  REQUIRED_ANY_PERMISSIONS_KEY,
+  REQUIRED_PERMISSIONS_KEY,
+} from './constants';
 
 interface CallerContext {
   userId: number;
@@ -39,21 +42,41 @@ export class AuthorizationGuard implements CanActivate {
       REQUIRED_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
     );
+    const anyPermissions = this.reflector.getAllAndOverride<string[]>(
+      REQUIRED_ANY_PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
+    const requiresAll = Boolean(permissions?.length);
+    const requiresAny = Boolean(anyPermissions?.length);
 
     // No permission metadata -> allow access.
-    if (!permissions || permissions.length === 0) {
+    if (!requiresAll && !requiresAny) {
       return true;
     }
 
     const { userId, tenantUserId } = this.getCaller(context);
-    const hasPermissions = await this.authorizationService.hasPermissions(
-      userId,
-      permissions,
-      tenantUserId,
-    );
 
-    if (!hasPermissions) {
-      throw new ForbiddenException('Insufficient permissions');
+    if (requiresAll) {
+      const hasPermissions = await this.authorizationService.hasPermissions(
+        userId,
+        permissions,
+        tenantUserId,
+      );
+      if (!hasPermissions) {
+        throw new ForbiddenException('Insufficient permissions');
+      }
+    }
+
+    if (requiresAny) {
+      const hasAny = await this.authorizationService.hasAnyPermissions(
+        userId,
+        anyPermissions,
+        tenantUserId,
+      );
+      if (!hasAny) {
+        throw new ForbiddenException('Insufficient permissions');
+      }
     }
 
     return true;

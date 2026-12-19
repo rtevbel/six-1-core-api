@@ -60,6 +60,14 @@ export interface ProcessRunnerStepAssignee {
   isPrimary: boolean;
 }
 
+/**
+ * Viewer-relative access for the DP Runner Shell (generic — not DP-type-specific).
+ * - act: interactive (save / complete)
+ * - context: read-only prior/peer step for review
+ * - hidden: not shown to this viewer
+ */
+export type ProcessRunnerViewerAccess = 'act' | 'context' | 'hidden';
+
 export interface ProcessRunnerStepRequirement {
   requirementInstanceId: number;
   processTemplateStepRequirementId: number;
@@ -99,6 +107,11 @@ export interface ProcessRunnerStepObjectBinding {
    * Clients must apply only to empty fields (never overwrite Continue-later edits).
    */
   defaultValues?: Record<string, unknown> | null;
+  /**
+   * Submitted field snapshot for Shell prior-step / context summaries.
+   * Sourced from `process_instance_step_object_instances.payload_snapshot`.
+   */
+  values?: Record<string, unknown> | null;
 }
 
 export interface ProcessRunnerStep {
@@ -120,6 +133,11 @@ export interface ProcessRunnerStep {
   callerCanComplete: boolean;
   /** Whether the UI may offer complete for this step (state + permissions). */
   canComplete: boolean;
+  /**
+   * Authoritative Shell projection for the requesting viewer.
+   * Prefer this over FE-only derivation from canComplete / assignees.
+   */
+  viewerAccess: ProcessRunnerViewerAccess;
   /** Copied from template at instantiation (E6). */
   assignees: ProcessRunnerStepAssignee[];
   /** Primary assignee (`assignment_order` lowest); mirrors `data.assigneeId` on `process_step_ready`. */

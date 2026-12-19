@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
- * Phase C — token-scoped public process runner (De Boer Step 1 and similar).
+ * Phase C — token-scoped public process runner (customer onboarding Step 1 and similar).
  */
 export class ProcessPublicAccessTokens1720000000083
   implements MigrationInterface

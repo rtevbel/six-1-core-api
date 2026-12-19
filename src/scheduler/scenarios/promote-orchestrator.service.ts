@@ -21,6 +21,7 @@ import { SCHEDULER_DOMAIN_EVENT_SCENARIO_PROMOTED } from '../constants';
 import { ConstraintConflict } from '../constraints/constraint.types';
 import { TenantUsersService } from '../../tenants/tenant_users/tenant_users.service';
 import { assertExpectedRevision } from './scenario-lifecycle.mapper';
+import { ProcessStepWorkCompletionService } from '../../automation/process-step-work-completion.service';
 
 @Injectable()
 export class PromoteOrchestratorService {
@@ -40,6 +41,7 @@ export class PromoteOrchestratorService {
     private readonly tenantUsers: TenantUsersService,
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
+    private readonly processStepWorkCompletion: ProcessStepWorkCompletionService,
   ) {}
 
   /**
@@ -332,6 +334,18 @@ export class PromoteOrchestratorService {
       actorUserId: userId,
       cause: 'promote',
       promotedTaskIds,
+    });
+
+    const projectIds =
+      await this.processStepWorkCompletion.resolveProjectIdsForPromote({
+        tenantId: input.tenantId,
+        primaryProjectId: requirement.primaryProjectId,
+        promotedTaskIds,
+      });
+    await this.processStepWorkCompletion.completeReadyStepsForPlannerCommit({
+      tenantId: input.tenantId,
+      actorUserId: userId,
+      projectIds,
     });
 
     this.logger.log(
