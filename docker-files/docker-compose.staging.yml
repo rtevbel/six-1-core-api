@@ -15,6 +15,10 @@ services:
       - "3000"
     environment:
       - NODE_ENV=${NODE_ENV:-production}
+    # Staging Postfix is on this VPS. Container DNS cannot resolve external names,
+    # so pin the SMTP hostname to the host address without replacing Docker DNS.
+    extra_hosts:
+      - "mail.guoah.com:213.165.241.124"
     # Prefer unique container DNS on the shared external network (not "mysql").
     # SIX1_CORE_API_DB_HOST should be six1-core-api-uat-mysql in /etc/six1/core-api.env.
     depends_on:

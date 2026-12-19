@@ -10,6 +10,7 @@ import {
   NOTIFICATION_SMTP_FROM_EMAIL_KEY,
   NOTIFICATION_SMTP_FROM_NAME_KEY,
   NOTIFICATION_SMTP_HOST_KEY,
+  NOTIFICATION_SMTP_NAME_KEY,
   NOTIFICATION_SMTP_PASSWORD_KEY,
   NOTIFICATION_SMTP_PORT_KEY,
   NOTIFICATION_SMTP_SECURE_KEY,
@@ -76,6 +77,9 @@ export class EmailNotificationSender {
       const fromEmail = this.configService.get<string>(
         NOTIFICATION_SMTP_FROM_EMAIL_KEY,
       );
+      const smtpName =
+        this.configService.get<string>(NOTIFICATION_SMTP_NAME_KEY)?.trim() ||
+        smtpHost;
 
       if (!smtpHost || !smtpPort || !fromEmail) {
         return {
@@ -90,6 +94,8 @@ export class EmailNotificationSender {
           host: smtpHost,
           port: smtpPort,
           secure: smtpSecure,
+          // FQDN for EHLO/HELO. Docker hostnames are short IDs and some relays reject them.
+          name: smtpName,
           auth:
             smtpUser && smtpPassword
               ? { user: smtpUser, pass: smtpPassword }
