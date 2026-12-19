@@ -42,6 +42,7 @@ import {
   PlannerTaskSplitView,
 } from '../interfaces/planner-phase-dock.interface';
 import { PlannerSheetExtras } from '../interfaces/planner-sheet-extras.interface';
+import { PlannerPeopleService } from './planner-people.service';
 import {
   normalizeSheetExtras,
   sheetExtrasFromEntity,
@@ -68,21 +69,30 @@ export class PlannerMutateService {
     private readonly taskRepo: Repository<TaskEntity>,
     @InjectRepository(ScheduleConstraintEventEntity)
     private readonly constraintEventRepo: Repository<ScheduleConstraintEventEntity>,
+    private readonly people: PlannerPeopleService,
   ) {}
 
   async upsertTask(
     userId: number,
     dto: PlannerTaskUpsertDto,
   ): Promise<PlannerTaskUpsertView> {
+    await this.tenantUsers.assertTenantAccess(userId, dto.tenantId);
     const start = new Date(dto.plannedStartUtc);
     const end = new Date(dto.plannedEndUtc);
+    let resourceId = dto.resourceId ?? null;
+    if (dto.tenantUserId != null && resourceId == null) {
+      resourceId = await this.people.findHumanResourceIdForTenantUser(
+        dto.tenantId,
+        dto.tenantUserId,
+      );
+    }
     const shifts =
-      dto.tenantUserId != null || dto.resourceId != null
+      dto.tenantUserId != null || resourceId != null
         ? [
             {
               sequenceNo: 1,
               tenantUserId: dto.tenantUserId ?? null,
-              resourceId: dto.resourceId ?? null,
+              resourceId,
               plannedStartUtc: start,
               plannedEndUtc: end,
             },
@@ -118,6 +128,7 @@ export class PlannerMutateService {
       taskName: dto.taskName,
       expectedRevision: dto.expectedRevision,
       sheetExtras,
+      teamId: dto.teamId,
       shifts,
     };
 
@@ -711,6 +722,7 @@ export class PlannerMutateService {
       tzUsed: row.tzUsed,
       tenantUserId: shift?.tenantUserId ?? null,
       resourceId: shift?.resourceId ?? null,
+      teamId: row.teamId ?? null,
       planningKind: row.planningKind,
       planningPhase: (row.planningPhase ?? 'plan') as PlannerPlannedTaskView['planningPhase'],
       deadlineUtc: toIso(row.deadlineUtc),

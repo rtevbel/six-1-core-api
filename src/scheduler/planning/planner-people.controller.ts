@@ -11,7 +11,9 @@ import {
   PlannerGuestListDto,
   PlannerPeopleListDto,
 } from '../dto/planner-manage.dto';
+import { PlannerAssigneesListDto } from '../dto/planner-assignees-list.dto';
 import {
+  MICROSERVICE_PLANNER_ASSIGNEES_LIST_PATTERN,
   MICROSERVICE_PLANNER_GUEST_GRANT_LIST_PATTERN,
   MICROSERVICE_PLANNER_GUEST_GRANT_UPSERT_PATTERN,
   MICROSERVICE_PLANNER_GUEST_LIST_PATTERN,
@@ -36,6 +38,22 @@ export class PlannerPeopleController {
     return this.people.listPeople(userId, {
       tenantId: dto.tenantId,
       q: dto.q ?? undefined,
+      page: dto.page,
+      limit: dto.limit,
+    });
+  }
+
+  @MessagePattern(MICROSERVICE_PLANNER_ASSIGNEES_LIST_PATTERN)
+  @RequirePermissions('scheduler.read')
+  @UsePipes(AppRpcValidationPipe)
+  async listAssignees(
+    @Payload('userId', ParseIntPipe) userId: number,
+    @Payload('data') dto: PlannerAssigneesListDto,
+  ) {
+    return this.people.listAssignees(userId, {
+      tenantId: dto.tenantId,
+      q: dto.q ?? undefined,
+      search: dto.search ?? undefined,
       page: dto.page,
       limit: dto.limit,
     });

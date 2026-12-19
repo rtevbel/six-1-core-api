@@ -71,6 +71,19 @@ export class ProcessStepAssigneeService {
     const spec = parseAssigneeSpec(context.assigneeSpecRaw);
     await this.clearAssigneesForStep(params.stepInstanceId, em);
 
+    const boundTaskAssigneeId = await this.loadBoundTaskPrimaryAssignee(
+      params.stepInstanceId,
+      context.tenantId,
+      em,
+    );
+    if (boundTaskAssigneeId) {
+      return this.persistResolvedAssignees(
+        params.stepInstanceId,
+        [boundTaskAssigneeId],
+        em,
+      );
+    }
+
     if (!spec) {
       return { assigneeIds: [], primaryAssigneeId: null };
     }
@@ -85,10 +98,22 @@ export class ProcessStepAssigneeService {
       return { assigneeIds: [], primaryAssigneeId: null };
     }
 
+    return this.persistResolvedAssignees(
+      params.stepInstanceId,
+      tenantUserIds,
+      em,
+    );
+  }
+
+  private async persistResolvedAssignees(
+    stepInstanceId: number,
+    tenantUserIds: number[],
+    em: EntityManager,
+  ): Promise<ProcessStepAssigneeResolution> {
     const repo = em.getRepository(ProcessInstanceStepAssigneeEntity);
     const rows = tenantUserIds.map((tenantUserId, index) =>
       repo.create({
-        stepInstanceId: params.stepInstanceId,
+        stepInstanceId,
         tenantUserId,
         assignmentOrder: index,
       }),
@@ -98,7 +123,7 @@ export class ProcessStepAssigneeService {
     const primaryAssigneeId = tenantUserIds[0] ?? null;
     if (primaryAssigneeId) {
       await this.copyPrimaryAssigneeOntoBoundTask(
-        params.stepInstanceId,
+        stepInstanceId,
         primaryAssigneeId,
         em,
       );
@@ -108,6 +133,27 @@ export class ProcessStepAssigneeService {
       assigneeIds: tenantUserIds,
       primaryAssigneeId,
     };
+  }
+
+  /**
+   * Planner commit writes the chosen person onto the bound task before
+   * execution steps become ready. That pick wins over the step assignee spec.
+   */
+  private async loadBoundTaskPrimaryAssignee(
+    stepInstanceId: number,
+    tenantId: number,
+    em: EntityManager,
+  ): Promise<number | null> {
+    const [row] = await em.query(
+      `SELECT primary_assignee_id
+         FROM tasks
+        WHERE step_instance_id = ?
+          AND tenant_id = ?
+        LIMIT 1`,
+      [stepInstanceId, tenantId],
+    );
+    const assigneeId = Number(row?.primary_assignee_id);
+    return Number.isFinite(assigneeId) && assigneeId > 0 ? assigneeId : null;
   }
 
   /**

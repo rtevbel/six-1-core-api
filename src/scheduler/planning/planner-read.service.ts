@@ -996,7 +996,7 @@ export class PlannerReadService {
       (s) => s.tenantUserId != null || s.resourceId != null,
     );
     const assignmentAssigned = (planned.assignments ?? []).length > 0;
-    return shiftAssigned || assignmentAssigned;
+    return shiftAssigned || assignmentAssigned || planned.teamId != null;
   }
 
   private matchesSearch(name: string, q?: string): boolean {

@@ -22,6 +22,8 @@ import { ConstraintConflict } from '../constraints/constraint.types';
 import { TenantUsersService } from '../../tenants/tenant_users/tenant_users.service';
 import { assertExpectedRevision } from './scenario-lifecycle.mapper';
 import { ProcessStepWorkCompletionService } from '../../automation/process-step-work-completion.service';
+import { PlannerPeopleService } from '../planning/planner-people.service';
+import { ScenarioPlannedTaskEntity } from '../entities/scenario_planned_task.entity';
 
 @Injectable()
 export class PromoteOrchestratorService {
@@ -42,6 +44,7 @@ export class PromoteOrchestratorService {
     private readonly dataSource: DataSource,
     private readonly events: EventEmitter2,
     private readonly processStepWorkCompletion: ProcessStepWorkCompletionService,
+    private readonly people: PlannerPeopleService,
   ) {}
 
   /**
@@ -255,6 +258,8 @@ export class PromoteOrchestratorService {
         });
       }
 
+      await this.copyPlannerPickOntoTask(pt, input.tenantId);
+
       promotedTaskIds.push(pt.taskId);
     }
 
@@ -360,5 +365,75 @@ export class PromoteOrchestratorService {
       softConflicts: soft,
       managePublish,
     };
+  }
+
+  /**
+   * Planner pick owns the live task. The DP step assignee remains a default
+   * only when the planner left the task unassigned.
+   */
+  private async copyPlannerPickOntoTask(
+    planned: ScenarioPlannedTaskEntity,
+    tenantId: number,
+  ): Promise<void> {
+    const assigneeId = await this.resolvePlannerPickTenantUserId(
+      planned,
+      tenantId,
+    );
+    if (assigneeId) {
+      await this.dataSource.query(
+        `UPDATE tasks
+            SET primary_assignee_id = ?,
+                updated_at = NOW()
+          WHERE task_id = ?
+            AND tenant_id = ?`,
+        [assigneeId, planned.taskId, tenantId],
+      );
+    }
+
+    const teamId = Number(planned.teamId);
+    if (Number.isFinite(teamId) && teamId > 0) {
+      await this.dataSource.query(
+        `UPDATE tasks
+            SET team_id = ?,
+                updated_at = NOW()
+          WHERE task_id = ?
+            AND tenant_id = ?`,
+        [teamId, planned.taskId, tenantId],
+      );
+    }
+  }
+
+  private async resolvePlannerPickTenantUserId(
+    planned: ScenarioPlannedTaskEntity,
+    tenantId: number,
+  ): Promise<number | null> {
+    for (const shift of planned.shifts ?? []) {
+      const tenantUserId = Number(shift.tenantUserId);
+      if (Number.isFinite(tenantUserId) && tenantUserId > 0) {
+        return tenantUserId;
+      }
+    }
+
+    for (const shift of planned.shifts ?? []) {
+      const resourceId = Number(shift.resourceId);
+      if (!Number.isFinite(resourceId) || resourceId <= 0) continue;
+      const tenantUserId = await this.people.findTenantUserIdForHumanResource(
+        tenantId,
+        resourceId,
+      );
+      if (tenantUserId) return tenantUserId;
+    }
+
+    for (const assignment of planned.assignments ?? []) {
+      const resourceId = Number(assignment.resourceId);
+      if (!Number.isFinite(resourceId) || resourceId <= 0) continue;
+      const tenantUserId = await this.people.findTenantUserIdForHumanResource(
+        tenantId,
+        resourceId,
+      );
+      if (tenantUserId) return tenantUserId;
+    }
+
+    return null;
   }
 }

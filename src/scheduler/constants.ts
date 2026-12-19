@@ -117,6 +117,8 @@ export const MICROSERVICE_PLANNER_MANAGE_RESOLVE_PATTERN =
 /** Manage → SoR publish — People union + guest grants */
 export const MICROSERVICE_PLANNER_PEOPLE_LIST_PATTERN =
   'v0.1_scheduler_planner_people_list';
+export const MICROSERVICE_PLANNER_ASSIGNEES_LIST_PATTERN =
+  'v0.1_scheduler_planner_assignees_list';
 export const MICROSERVICE_PLANNER_GUEST_LIST_PATTERN =
   'v0.1_scheduler_planner_guest_list';
 export const MICROSERVICE_PLANNER_GUEST_GRANT_UPSERT_PATTERN =

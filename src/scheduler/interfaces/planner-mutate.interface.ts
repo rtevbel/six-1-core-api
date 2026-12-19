@@ -10,6 +10,7 @@ export interface PlannerPlannedTaskView {
   tzUsed: string;
   tenantUserId: number | null;
   resourceId: number | null;
+  teamId: number | null;
   planningKind: ScenarioPlanningKind;
   planningPhase: PlannerPlanningPhase;
   deadlineUtc: string | null;

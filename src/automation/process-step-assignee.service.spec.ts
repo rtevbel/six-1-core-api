@@ -33,6 +33,9 @@ describe('ProcessStepAssigneeService.resolveAndPersistForStep', () => {
       if (sql.includes('DELETE FROM')) {
         return [];
       }
+      if (sql.includes('FROM tasks')) {
+        return [];
+      }
       return [
         {
           assignee_spec: { type: 'tenant_role', roleName: 'Manager' },
@@ -70,6 +73,9 @@ describe('ProcessStepAssigneeService.resolveAndPersistForStep', () => {
       if (sql.includes('DELETE FROM')) {
         return [];
       }
+      if (sql.includes('FROM tasks')) {
+        return [];
+      }
       return [
         {
           assignee_spec: null,
@@ -91,5 +97,38 @@ describe('ProcessStepAssigneeService.resolveAndPersistForStep', () => {
     expect(assigneeResolver.resolveTenantUserIds).not.toHaveBeenCalled();
     expect(repo.save).not.toHaveBeenCalled();
     expect(result).toEqual({ assigneeIds: [], primaryAssigneeId: null });
+  });
+
+  it('prefers the bound task planner pick over the step assignee spec', async () => {
+    em.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('DELETE FROM')) {
+        return [];
+      }
+      if (sql.includes('FROM tasks')) {
+        return [{ primary_assignee_id: 20 }];
+      }
+      return [
+        {
+          assignee_spec: { type: 'tenant_role', roleName: 'Member' },
+          process_instance_id: 1,
+          tenant_id: 5,
+          subject_type: 'workflow',
+          subject_id: 1,
+          subject_metadata: null,
+          context: null,
+        },
+      ];
+    });
+
+    const result = await service.resolveAndPersistForStep(
+      { stepInstanceId: 200, tenantId: 5 },
+      em as never,
+    );
+
+    expect(assigneeResolver.resolveTenantUserIds).not.toHaveBeenCalled();
+    expect(repo.save).toHaveBeenCalledWith([
+      expect.objectContaining({ stepInstanceId: 200, tenantUserId: 20 }),
+    ]);
+    expect(result).toEqual({ assigneeIds: [20], primaryAssigneeId: 20 });
   });
 });

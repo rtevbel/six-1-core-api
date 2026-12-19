@@ -84,6 +84,7 @@ export class ScenarioPlanningService {
       taskName: string;
       expectedRevision?: number;
       sheetExtras?: PlannerSheetExtras | null;
+      teamId?: number | null;
       shifts?: Array<{
         sequenceNo: number;
         tenantUserId?: number | null;
@@ -241,6 +242,7 @@ export class ScenarioPlanningService {
       expectedRevision?: number;
       /** When set (including empty), replaces stored sheet extras. */
       sheetExtras?: PlannerSheetExtras | null;
+      teamId?: number | null;
       shifts?: Array<{
         sequenceNo: number;
         tenantUserId?: number | null;
@@ -371,6 +373,9 @@ export class ScenarioPlanningService {
                 string,
                 unknown
               >);
+      }
+      if (input.teamId !== undefined) {
+        row.teamId = input.teamId;
       }
       row.conflictSummary = {
         hard: conflicts.filter((c) => c.severity === 'hard'),
